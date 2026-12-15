@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+import java.io.FileInputStream
+import java.util.Properties
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace = "com.tapfocus.app"
     compileSdk = 35
@@ -12,13 +21,34 @@ android {
         applicationId = "com.tapfocus.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(
+                keystoreProperties.getProperty("storeFile")
+                    ?: System.getenv("TAPFOCUS_KEYSTORE")
+                    ?: "tapfocus-release.jks",
+            )
+            storePassword =
+                keystoreProperties.getProperty("storePassword")
+                    ?: System.getenv("TAPFOCUS_KEYSTORE_PASSWORD")
+            keyAlias =
+                keystoreProperties.getProperty("keyAlias")
+                    ?: System.getenv("TAPFOCUS_KEY_ALIAS")
+            keyPassword =
+                keystoreProperties.getProperty("keyPassword")
+                    ?: System.getenv("TAPFOCUS_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
