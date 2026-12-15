@@ -184,6 +184,12 @@ app/src/main/java/com/tapfocus/app/
 - `developer_mode` — Developer/Test Mode switch.
 - `session_origin` — `PHYSICAL` or `SIMULATED` for the stored session; cleared when the session ends.
 
+## Privacy and Google Play readiness
+
+- TapFocus has no internet permission. All data stays on the device.
+- See [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the privacy policy.
+- See [GOOGLE_PLAY_READINESS.md](GOOGLE_PLAY_READINESS.md) for the Play readiness checklist and compliance gaps.
+
 ## Known limitations
 
 - **Not runtime-tested in this environment.** Build, unit tests, manifest packaging, and APK signature were checked. Device behavior was not. Visual appearance was not reviewed on a screen.

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Nfc
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -33,7 +34,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +90,7 @@ fun SetupScreen(
     )
     val ready = coreSteps.count { it }
     val simulatedTag = data.tagUid == SIMULATED_TAG_UID
+    var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -137,7 +143,13 @@ fun SetupScreen(
             description = "Lets TapFocus see which app comes to the foreground during a session, so it can show the pause screen. It reads only the app package name. It does not read screen content, and it cannot block Settings, Home, or uninstall.",
             ready = access.accessibilityEnabled,
             actionLabel = if (access.accessibilityEnabled) "Open accessibility settings" else "Enable TapFocus",
-            onClick = { openAccessibilitySettings(context) },
+            onClick = {
+                if (access.accessibilityEnabled) {
+                    openAccessibilitySettings(context)
+                } else {
+                    showAccessibilityDisclosure = true
+                }
+            },
             note = if (!access.accessibilityEnabled) {
                 "Android 13+ sideloaded APKs may need App info → ⋮ → Allow restricted settings before the toggle works."
             } else {
@@ -235,6 +247,38 @@ fun SetupScreen(
             }
         }
         Spacer(Modifier.height(28.dp))
+    }
+
+    if (showAccessibilityDisclosure) {
+        AlertDialog(
+            onDismissRequest = { showAccessibilityDisclosure = false },
+            title = { Text("Accessibility permission") },
+            text = {
+                Text(
+                    "TapFocus needs the Android Accessibility service to detect when a selected app becomes active during a focus session. " +
+                        "It then shows a full-screen pause screen over that app.\n\n" +
+                        "The service reads only the foreground app package name. " +
+                        "It does not read screen content, typed text, notifications, passwords, or other app data.\n\n" +
+                        "All processing happens on this device. TapFocus has no internet permission and does not send data off the device.\n\n" +
+                        "You can turn this permission off at any time in Android settings.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showAccessibilityDisclosure = false
+                        openAccessibilitySettings(context)
+                    },
+                ) {
+                    Text("I understand, open settings")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccessibilityDisclosure = false }) {
+                    Text("Not now")
+                }
+            },
+        )
     }
 }
 
