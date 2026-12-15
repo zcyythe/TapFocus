@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TapFocus</string>
+    <string name="tag_scan_label">TapFocus tag</string>
+    <string name="accessibility_label">TapFocus app blocking</string>
+    <string name="accessibility_description">Shows the TapFocus pause screen when a selected app comes to the foreground during an active focus session. TapFocus reads only the foreground app package name. It does not read screen content, typed text, or notifications.</string>
+</resources>

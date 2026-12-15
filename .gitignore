@@ -1,0 +1,39 @@
+# Gradle / Android build output
+.gradle/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Packaged artifacts: attach debug APKs to GitHub Releases instead
+dist/
+*.apk
+*.aab
+*.apk.idsig
+
+# Local reverse-engineering artifacts and tools (not part of the app)
+/analysis/
+/apk/
+/tools/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Kotlin
+.kotlin/
+
+# Signing and secrets
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+*.properties.local
+
+# OS files
+.DS_Store
+Thumbs.db
