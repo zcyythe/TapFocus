@@ -215,3 +215,19 @@ These are in existing files and were **not** edited in this pass (to avoid unrel
   OEM permission behaviour, instrumentation tests (none exist in the repo).
 - Graphify was refreshed with `graphify update .` after the code changes: 434 nodes, 1264 edges,
   18 communities.
+
+## 8. Emulator robot test (mobile-agent-testers, 2026-12-20)
+
+The free `map=robot` mode of `pierridotite/mobile-agent-testers` ran on GitHub Actions
+emulators against branch `ui-logo-theme-audit`. No AI model was used and no issue was flagged.
+
+- Small phone (Nexus 5, Android 11, light, 130% text): app opened on the welcome screen;
+  the robot did not tap because it does not scroll and the first button is below the fold.
+- Pixel 7 (Android 14, dark) and Pixel Tablet (Android 14, light): the robot reached 4 screens
+  (Welcome, Focus, Apps, Setup) with 21 and 16 taps. Light and dark themes both showed the
+  logo palette and the Setup → Appearance Theme choices.
+- **Open finding:** on a small phone with large text, the "Set up TapFocus" button and the
+  step cards sit below the fold on the welcome screen. Cards and buttons rendered correctly in
+  both themes on the captured screenshots.
+- **Not covered:** focus session, NFC scan, pause overlay, and the AI persona testers (they need
+  a model key). The robot only maps screens; it cannot judge content.
