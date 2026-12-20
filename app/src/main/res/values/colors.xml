@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paper">#F6F1E7</color>
-    <color name="forest">#235A44</color>
-    <color name="ink">#18201B</color>
+    <color name="paper">#F2EFE7</color>
+    <color name="forest">#2F5BFF</color>
+    <color name="ink">#0C1211</color>
+    <color name="card">#FBF9F3</color>
+    <color name="icon_background">#000000</color>
 </resources>

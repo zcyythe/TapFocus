@@ -22,7 +22,7 @@ manifest, Gradle and docs must be read directly.
 │       │   ├── AndroidManifest.xml       Components, permissions, queries, NFC filter
 │       │   ├── java/com/tapfocus/app/    18 Kotlin source files (see §2)
 │       │   └── res/                      Fonts, colours, themes, strings, XML configs, icons
-│       └── test/java/com/tapfocus/app/   SessionLogicTest.kt (7 JVM tests)
+│       └── test/java/com/tapfocus/app/   SessionLogicTest.kt + AuditLogicTest.kt (25 JVM tests)
 ├── build.gradle.kts, settings.gradle.kts, gradle.properties, gradlew, gradlew.bat
 ├── gradle/wrapper/                       Gradle wrapper
 ├── README.md                             User/developer documentation (see doc drift note)
@@ -50,6 +50,8 @@ working-tree files.
 
 | File | Key symbols (line) | Role | Notes |
 |---|---|---|---|
+| [`service/OverlayPolicy.kt`](app/src/main/java/com/tapfocus/app/service/OverlayPolicy.kt) (new, audit) | `OverlayDirective`, `overlayDirectiveFor` | Pure overlay rule (show/hide/keep) used by the Accessibility service | No Android imports; tested in `AuditLogicTest` |
+| [`util/AccessibilityRules.kt`](app/src/main/java/com/tapfocus/app/util/AccessibilityRules.kt) (new, audit) | `accessibilityComponentMatches`, `isAccessibilityListed` | Pure parsing of `ENABLED_ACCESSIBILITY_SERVICES` (full/short form) | No Android imports; tested in `AuditLogicTest` |
 | [`TapFocusApp.kt`](app/src/main/java/com/tapfocus/app/TapFocusApp.kt) | `TapFocusApp` (10), `store` (11), `onCreate` (14) | Application object; single `FocusStore`; startup `expireIfNeeded()` | Registered via `android:name=".TapFocusApp"` |
 | [`data/SessionLogic.kt`](app/src/main/java/com/tapfocus/app/data/SessionLogic.kt) | `DEFAULT_DURATION_MINUTES` (5), `SCAN_DEBOUNCE_MS` (6), `SIMULATED_TAG_UID` (9), `SessionOrigin` (11), `Session` (13), `isActiveAt` (20), `TagAction` (23), `ToggleResult` (25), `normalizeUid` (31), `toggleSession` (33), `formatRemaining` (62), `formatUid` (74) | Pure session rules and formatting | No Android imports; unit-testable |
 | [`data/FocusStore.kt`](app/src/main/java/com/tapfocus/app/data/FocusStore.kt) | `FocusData` (23), `FocusStore` (34), `data` (38), `completeOnboarding` (60), `setDuration` (64), `setDeveloperMode` (68), `setBlocked` (72), `setTag` (79), `toggleByTag` (93), `endSession` (140), `expireIfNeeded` (146), `isActive` (157), `clearSession` (163), `Keys` (171) | DataStore persistence and all session mutations | `Mutex` around tag/session edits; schema in [ARCHITECTURE.md §3.1](ARCHITECTURE.md#31-datastore-schema-tapfocus) |
@@ -75,7 +77,7 @@ working-tree files.
 | [`ui/screens/SetupScreen.kt`](app/src/main/java/com/tapfocus/app/ui/screens/SetupScreen.kt) | `SetupScreen` (80), `SetupItem` (354), `DeveloperTestModeCard` (444), `SquareSwitch` (569), `NumberedLine` (597), `Bullet` (613) | Setup checklist, accessibility disclosure dialog, Developer/Test Mode, instructions |
 | [`ui/BlockScreen.kt`](app/src/main/java/com/tapfocus/app/ui/BlockScreen.kt) | `BlockScreen` (49) | Pause-screen UI rendered in the overlay |
 | [`ui/Components.kt`](app/src/main/java/com/tapfocus/app/ui/Components.kt) | `HeadingPart`, `BrandMark`, `SectionLabel` (89), `IndexLabel`, `StatusBadge`, `PosterHeading`, `FlatCard`, `PosterButton`, `PosterOutlinedButton`, `IndexTile` (266), `MetaLine`, `IndexNumber` (324) | Shared editorial UI pieces. `SectionLabel`, `IndexTile`, `IndexNumber` are unused. |
-| [`ui/theme/Theme.kt`](app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt) | colour tokens (`Paper`, `CardColor`, `Ink`, `Forest`, `PrimaryContainer`, …), font families (`ArchivoFamily`, `BarlowCondensedFamily`, `InstrumentSerifFamily`), `AppTypography`, `AppShapes`, `TapFocusTheme` | Palette/typography/shapes. `Forest` is the blue accent `0xFF2F5BFF`. |
+| [`ui/theme/Theme.kt`](app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt) | logo palette (`LogoBlack`, `LogoWhite`, `Lime`, `OnLime`), theme-aware colour tokens (`Paper`, `CardColor`, `Ink`, `Forest`, …), font families (`ArchivoFamily`, `BarlowCondensedFamily`, `InstrumentSerifFamily`), `AppTypography`, `AppShapes`, light/dark schemes, `resolveDarkTheme`, `ApplySystemBars`, `TapFocusTheme(darkTheme)` | Palette/typography/shapes. Brand colours come from the logo: black, warm white `#F7F5EE`, lime `#C6F13A`. `Forest` is the theme accent (lime in dark, dark lime `0xFF4F6600` in light for readable text). |
 
 ### Utilities
 
@@ -99,7 +101,7 @@ working-tree files.
 | [`app/src/main/res/xml/nfc_tech_filter.xml`](app/src/main/res/xml/nfc_tech_filter.xml) | Tech lists: NfcA, NfcB, NfcF, NfcV, IsoDep, Ndef, NdefFormatable, MifareClassic, MifareUltralight |
 | [`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml) | `app_name`, `tag_scan_label`, `accessibility_label`, `accessibility_description` |
 | `app/src/main/res/font/` | `archivo_400..900`, `barlow_condensed_600/700`, `instrument_serif_400`, `instrument_serif_italic` |
-| `app/src/main/res/values/colors.xml`, `themes.xml`, `drawable/ic_launcher_foreground.xml`, `mipmap-anydpi-v26/ic_launcher.xml` | Launcher icon and base theme resources |
+| `app/src/main/res/values/colors.xml`, `themes.xml`, `drawable/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `mipmap-anydpi-v26/ic_launcher.xml` | Launcher icon (black adaptive background, white/lime vector mark, monochrome variant) and base theme resources |
 
 ---
 
@@ -121,8 +123,9 @@ compatible with Graphify's Python 3.11.5–3.14 requirement).
 
 Graph facts (from `GRAPH_REPORT.md` and `graphify god-nodes`):
 
-- Built from commit `8a32fe71` (working tree) on 2026-12-19; **375 nodes, 1088 edges,
-  19 communities**; 99% `EXTRACTED`, 1% `INFERRED`; no import cycles.
+- Refreshed with `graphify update .` after the audit and logo/theme changes (working tree on
+  commit `c9d3e672` plus uncommitted changes) on 2026-12-20; **455 nodes, 1315 edges, 18 communities**
+  (6 shown, 12 thin omitted); 99% `EXTRACTED`, 1% `INFERRED`.
 - Extraction command:
 
   ```bash

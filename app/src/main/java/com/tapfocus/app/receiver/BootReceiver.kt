@@ -3,6 +3,7 @@ package com.tapfocus.app.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.tapfocus.app.TapFocusApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,9 +18,16 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 app.store.expireIfNeeded()
+                app.store.reconcileDeveloperMode()
+            } catch (error: Exception) {
+                Log.e(TAG, "Boot cleanup failed", error)
             } finally {
                 pending.finish()
             }
         }
+    }
+
+    private companion object {
+        const val TAG = "TapFocus"
     }
 }

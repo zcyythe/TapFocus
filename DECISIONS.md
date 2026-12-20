@@ -68,9 +68,10 @@ stated in the repository (README/comments) or inferred from the implementation.
 ## D6. Two-second scan debounce using persisted `last_scan_at`
 
 - **Decision:** a matching scan within 2,000 ms of the last successful state change is ignored
-  (`TagAction.Ignored`). Only `Started`/`Ended` update `last_scan_at`; `setTag` resets it to 0;
-  manual `endSession` and `expireIfNeeded` leave it unchanged. A backwards clock does not
-  suppress taps.
+  (`TagAction.Ignored`). Only `Started`/`Ended` update `last_scan_at`; `setTag` and manual
+  `endSession` reset it to 0; `expireIfNeeded` leaves it unchanged. A backwards clock does not
+  suppress taps. Tag checks (`NoTag`, `WrongTag`) run before the debounce, so a wrong tag is
+  never reported as `Ignored`.
 - **Where:** `SCAN_DEBOUNCE_MS` and `toggleSession`
   ([SessionLogic.kt](app/src/main/java/com/tapfocus/app/data/SessionLogic.kt#L6)), persistence in
   [FocusStore.kt](app/src/main/java/com/tapfocus/app/data/FocusStore.kt#L93).
@@ -225,13 +226,13 @@ stated in the repository (README/comments) or inferred from the implementation.
 ## D20. Editorial poster visual system in app UI only
 
 - **Decision:** local bundled fonts (Archivo, Barlow Condensed, Instrument Serif), sharp 2–4 dp
-  corners, flat surfaces, no gradients or shadows; palette tokens in `Theme.kt` (`Paper`,
-  `CardColor`, `Ink`, `Forest` = blue accent, `PrimaryContainer`, `Amber`, `Navy`, etc.).
+  corners, flat surfaces, no gradients or shadows; palette tokens in `Theme.kt`. The palette
+  was later replaced by the logo theme (see D28); token names are kept.
 - **Where:** [Theme.kt](app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt),
   [Components.kt](app/src/main/java/com/tapfocus/app/ui/Components.kt), screens, `res/font/`.
 - **Status:** Implemented in the working tree (uncommitted restyle); no behaviour changes.
 - **Rationale:** visual restyle requested earlier; kept separate from session logic. Note token
-  names (`Forest`, `DeepForest`) predate the palette change and now hold blue/navy values.
+  names (`Forest`, `DeepForest`) predate the palette changes; see D28 for current values.
 
 ## D21. Distribution and signing
 
@@ -263,3 +264,68 @@ stated in the repository (README/comments) or inferred from the implementation.
 - **Status:** Implemented (this documentation pass).
 - **Rationale:** the graph is fast and deterministic but omits XML/manifest and non-code files
   and cannot explain intent; the docs cover those gaps and must be kept in sync manually.
+
+## D24. Tapping after a timed session expires starts a new session
+
+- **Decision:** when a timed session has expired (`ends_at <= now`) but its stored flag is not
+  cleared yet, a matching tag tap starts a new session instead of returning `Ended`. The
+  expiry path clears stale session state on the next data emission / event / startup.
+- **Where:** `toggleSession` ([SessionLogic.kt](app/src/main/java/com/tapfocus/app/data/SessionLogic.kt)),
+  `isActiveAt`; tests `expiredSessionIsReplacedByNewTap` and
+  `sessionExpiresAtExactEndTimeAndTapStartsNewOne`.
+- **Status:** Implemented, unit-tested, preserved in the audit pass.
+- **Rationale:** an expired session is over; a tap is a clear request to start focusing again.
+
+## D25. Overlay is reconciled from tracked foreground state
+
+- **Decision:** the Accessibility service remembers the last non-TapFocus window package and
+  re-evaluates the overlay on every session data emission as well as on window events, using
+  pure `overlayDirectiveFor`. It does not cover TapFocus's own main UI (`TapFocusApp.mainUiVisible`).
+- **Where:** [FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt),
+  [OverlayPolicy.kt](app/src/main/java/com/tapfocus/app/service/OverlayPolicy.kt),
+  [MainActivity.kt](app/src/main/java/com/tapfocus/app/ui/MainActivity.kt).
+- **Status:** Implemented, rule unit-tested; on-device timing unverified.
+- **Rationale:** a blocked app that is already in the foreground when a session starts must be
+  covered without waiting for another window event.
+
+## D26. Exported NFC activity validates its inputs
+
+- **Decision:** tag mode accepts only `ACTION_TECH_DISCOVERED` with a real `EXTRA_TAG` and a
+  matching `EXTRA_ID` when present; the UID must be valid (non-empty, at most 64 chars).
+  Configure mode requires a per-process random token supplied by `TapFocusApp`.
+- **Where:** [NfcScanActivity.kt](app/src/main/java/com/tapfocus/app/nfc/NfcScanActivity.kt),
+  [TapFocusApp.kt](app/src/main/java/com/tapfocus/app/TapFocusApp.kt),
+  `isValidTagUid`/`formatTagUid` in `SessionLogic.kt`.
+- **Status:** Implemented; pure parts unit-tested. Complete caller authentication is not
+  possible with public Android APIs (a crafted `Parcelable Tag` is still accepted).
+- **Rationale:** stop trivial forged extras and external scan-UI launches without breaking
+  system NFC dispatch.
+
+## D27. Developer/Test Mode cleans up its simulated tag when disabled
+
+- **Decision:** disabling Developer/Test Mode removes `tag_uid` when it is
+  `SIMULATED-TEST-TAG` and ends an active simulated session. Startup and boot reconcile old
+  data. A real tag / physical session is untouched.
+- **Where:** `FocusStore.setDeveloperMode`/`reconcileDeveloperMode`, pure
+  `reconcileDeveloperMode` in `SessionLogic.kt`; called from `TapFocusApp` and `BootReceiver`.
+- **Status:** Implemented, rule unit-tested.
+- **Rationale:** the hidden simulate controls otherwise leave a tag that no real sticker can
+  match, trapping the user.
+
+## D28. Logo-based theme with light and dark mode
+
+- **Decision:** the app uses the logo palette everywhere: black `#000000`, warm white
+  `#F7F5EE`, lime `#C6F13A`. Dark mode has a black background; light mode has a warm-white
+  background. Buttons, selected chips, the active-session card and the pause overlay use lime
+  with black content. Accent text in light mode uses a dark lime `#4F6600` for contrast.
+- **Theme setting:** `FocusData.themeMode` (`ThemeMode.SYSTEM`, `LIGHT`, `DARK`, default
+  `SYSTEM`) is saved in DataStore as `theme_mode`. Setup → Appearance lets the user pick
+  System, Light or Dark. The pause overlay is always dark.
+- **Where:** [Theme.kt](app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt),
+  [FocusStore.kt](app/src/main/java/com/tapfocus/app/data/FocusStore.kt),
+  [FocusApp.kt](app/src/main/java/com/tapfocus/app/ui/FocusApp.kt), `ui/screens/*`,
+  `ui/BlockScreen.kt`, `nfc/NfcScanActivity.kt`, `ui/MainActivity.kt`.
+- **Status:** Implemented. `ThemeMode.fromKey` is unit-tested. Light and dark rendering was
+  not checked on a device or emulator.
+- **Rationale:** one visual identity that matches the launcher icon, with a readable light
+  option.

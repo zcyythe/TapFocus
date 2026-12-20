@@ -5,6 +5,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,11 +28,9 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,11 +49,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tapfocus.app.data.FocusData
 import com.tapfocus.app.data.FocusStore
 import com.tapfocus.app.data.SIMULATED_TAG_UID
@@ -65,19 +65,31 @@ import com.tapfocus.app.data.formatRemaining
 import com.tapfocus.app.data.formatUid
 import com.tapfocus.app.nfc.NfcScanActivity
 import com.tapfocus.app.ui.BrandMark
-import com.tapfocus.app.ui.SectionLabel
+import com.tapfocus.app.ui.FlatCard
+import com.tapfocus.app.ui.HeadingPart
+import com.tapfocus.app.ui.IndexLabel
+import com.tapfocus.app.ui.MetaLine
+import com.tapfocus.app.ui.PosterButton
+import com.tapfocus.app.ui.PosterHeading
+import com.tapfocus.app.ui.PosterOutlinedButton
 import com.tapfocus.app.ui.StatusBadge
+import com.tapfocus.app.ui.theme.Amber
 import com.tapfocus.app.ui.theme.AmberContainer
+import com.tapfocus.app.ui.theme.ArchivoFamily
+import com.tapfocus.app.ui.theme.BarlowCondensedFamily
 import com.tapfocus.app.ui.theme.CardColor
 import com.tapfocus.app.ui.theme.Cream
 import com.tapfocus.app.ui.theme.ErrorRed
 import com.tapfocus.app.ui.theme.Forest
 import com.tapfocus.app.ui.theme.Ink
+import com.tapfocus.app.ui.theme.Lime
 import com.tapfocus.app.ui.theme.Muted
+import com.tapfocus.app.ui.theme.OnLime
 import com.tapfocus.app.ui.theme.OnPrimaryContainer
 import com.tapfocus.app.ui.theme.Outline
 import com.tapfocus.app.ui.theme.Paper
 import com.tapfocus.app.ui.theme.PrimaryContainer
+import com.tapfocus.app.ui.theme.WarningInk
 import com.tapfocus.app.util.SystemAccess
 import com.tapfocus.app.util.appIdentity
 import kotlinx.coroutines.Dispatchers
@@ -147,24 +159,41 @@ fun FocusScreen(
             .statusBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandMark()
+            BrandMark(size = 34.dp)
             Spacer(Modifier.width(10.dp))
-            Text("TapFocus", style = MaterialTheme.typography.titleMedium, color = Ink)
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "TAPFOCUS / FOCUS",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Ink,
+                )
+                MetaLine(if (active) "SESSION IN PROGRESS" else "READY WHEN YOU ARE")
+            }
             StatusBadge(if (active) "Focus on" else "Idle", active)
         }
-        Spacer(Modifier.height(26.dp))
-        Text(
-            text = if (active) "Focus is yours\nright now." else "Ready when\nyou are.",
+        Spacer(Modifier.height(28.dp))
+        PosterHeading(
+            parts = if (active) {
+                listOf(
+                    HeadingPart("FOCUS IS\n"),
+                    HeadingPart("yours", accent = true),
+                    HeadingPart(" NOW."),
+                )
+            } else {
+                listOf(
+                    HeadingPart("READY WHEN\n"),
+                    HeadingPart("you", accent = true),
+                    HeadingPart(" ARE."),
+                )
+            },
             style = MaterialTheme.typography.displayMedium,
-            color = Ink,
         )
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Text(
             text = if (active) {
-                "Paused apps wait behind a calm screen until the session ends."
+                "Paused apps wait behind a clean screen until the session ends."
             } else {
                 "Tap your tag to turn a stretch of time into focus time."
             },
@@ -176,6 +205,7 @@ fun FocusScreen(
             active = active,
             remaining = remaining,
             session = session,
+            durationMinutes = data.durationMinutes,
             origin = data.sessionOrigin,
             pausedCount = pausedPackages.size,
             context = context,
@@ -187,44 +217,61 @@ fun FocusScreen(
         }
         if (!active) {
             Spacer(Modifier.height(26.dp))
-            SectionLabel("SESSION LENGTH")
+            IndexLabel("02", "SESSION LENGTH")
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ChoicePill("Until tag", data.durationMinutes == 0) {
+                ChoiceChip("Until tag", data.durationMinutes == 0) {
                     scope.launch { store.setDuration(0) }
                 }
-                ChoicePill("25 min", data.durationMinutes == 25) {
+                ChoiceChip("25 min", data.durationMinutes == 25) {
                     scope.launch { store.setDuration(25) }
                 }
-                ChoicePill("45 min", data.durationMinutes == 45) {
+                ChoiceChip("45 min", data.durationMinutes == 45) {
                     scope.launch { store.setDuration(45) }
                 }
-                ChoicePill("60 min", data.durationMinutes == 60) {
+                ChoiceChip("60 min", data.durationMinutes == 60) {
                     scope.launch { store.setDuration(60) }
                 }
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(26.dp))
+        IndexLabel("03", "NFC TAG")
+        Spacer(Modifier.height(10.dp))
         TagCard(data = data, active = active, access = access, context = context)
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(22.dp))
+        IndexLabel("04", "PAUSED APPS")
+        Spacer(Modifier.height(10.dp))
         PausedAppsCard(
             count = pausedPackages.size,
             icons = appIcons,
             active = active,
             onOpenApps = onOpenApps,
         )
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(30.dp))
     }
 
     if (confirmEnd) {
         AlertDialog(
             onDismissRequest = { confirmEnd = false },
             containerColor = CardColor,
-            title = { Text("End focus session?") },
-            text = { Text("Your paused apps will open normally until you start another session.") },
+            shape = RoundedCornerShape(2.dp),
+            title = {
+                Text(
+                    "END FOCUS SESSION?",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = Ink,
+                )
+            },
+            text = {
+                Text(
+                    "Your paused apps will open normally until you start another session.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -232,12 +279,20 @@ fun FocusScreen(
                         scope.launch { store.endSession() }
                     },
                 ) {
-                    Text("End session", color = ErrorRed)
+                    Text(
+                        "END SESSION",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ErrorRed,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmEnd = false }) {
-                    Text("Keep focusing")
+                    Text(
+                        "KEEP FOCUSING",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Ink,
+                    )
                 }
             },
         )
@@ -249,100 +304,109 @@ private fun SessionCard(
     active: Boolean,
     remaining: String?,
     session: Session,
+    durationMinutes: Int,
     origin: SessionOrigin,
     pausedCount: Int,
     context: Context,
     onEnd: () -> Unit,
 ) {
     if (!active) {
-        Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = CardColor,
-            border = BorderStroke(1.dp, Outline.copy(alpha = 0.55f)),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(24.dp)) {
+        FlatCard(contentPadding = PaddingValues(18.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(Outline))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        "NO ACTIVE SESSION",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Muted,
-                    )
+                    IndexLabel("01", "SESSION")
                     Spacer(Modifier.weight(1f))
-                    Icon(
-                        Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = Muted,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    StatusBadge("No active session", positive = false)
                 }
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    "A quiet phone is\na tap away.",
-                    style = MaterialTheme.typography.headlineMedium,
+                    text = if (durationMinutes == 0) "UNTIL TAG" else "$durationMinutes MIN",
+                    style = MaterialTheme.typography.displayMedium,
                     color = Ink,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Start a session and your selected apps will pause until you tap the tag again.",
+                    text = if (durationMinutes == 0) {
+                        "OPEN-ENDED SESSION"
+                    } else {
+                        "TIMED SESSION"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Forest,
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "A quiet phone is a tap away.",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Ink,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Start a session and your selected apps will pause until you tap the tag again.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
                 )
+                Spacer(Modifier.height(16.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SessionStat(
+                        label = "TIMER",
+                        value = "--:--",
+                        modifier = Modifier.weight(1f),
+                    )
+                    SessionStat(
+                        label = "PAUSED APPS",
+                        value = pausedCount.toString(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
         return
     }
 
     Surface(
-        shape = RoundedCornerShape(30.dp),
-        color = Forest,
-        contentColor = Cream,
+        shape = RoundedCornerShape(2.dp),
+        color = Lime,
+        contentColor = OnLime,
         modifier = Modifier.fillMaxWidth(),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
-        Column(Modifier.padding(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondaryContainer),
-                )
-                Spacer(Modifier.width(10.dp))
                 Text(
-                    "SESSION ACTIVE",
+                    "01 / SESSION ACTIVE",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Cream.copy(alpha = 0.8f),
+                    color = OnLime.copy(alpha = 0.86f),
                 )
                 Spacer(Modifier.weight(1f))
                 Icon(
                     Icons.Rounded.Lock,
                     contentDescription = null,
-                    tint = Cream.copy(alpha = 0.8f),
-                    modifier = Modifier.size(20.dp),
+                    tint = OnLime.copy(alpha = 0.86f),
+                    modifier = Modifier.size(19.dp),
                 )
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(20.dp))
             Text(
-                text = remaining ?: "Open-ended",
+                text = remaining ?: "UNTIL TAG",
                 style = if (remaining != null) {
-                    MaterialTheme.typography.displayLarge
+                    MaterialTheme.typography.displayMedium
                 } else {
                     MaterialTheme.typography.headlineLarge
                 },
-                color = Cream,
+                color = OnLime,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 text = when {
-                    origin == SessionOrigin.SIMULATED && remaining != null -> "left in this simulated session"
-                    origin == SessionOrigin.SIMULATED -> "End in Setup → Developer/Test Mode whenever you are ready"
-                    remaining != null -> "left in this session"
-                    else -> "Tap your tag whenever you are ready to stop"
+                    origin == SessionOrigin.SIMULATED && remaining != null -> "LEFT IN THIS SIMULATED SESSION"
+                    origin == SessionOrigin.SIMULATED -> "END IN SETUP → DEVELOPER/TEST MODE WHENEVER YOU ARE READY"
+                    remaining != null -> "LEFT IN THIS SESSION"
+                    else -> "TAP YOUR TAG WHENEVER YOU ARE READY TO STOP"
                 },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Cream.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelSmall,
+                color = OnLime.copy(alpha = 0.78f),
             )
             val originNote = when (origin) {
                 SessionOrigin.SIMULATED -> "Started by a simulated NFC tap (Developer/Test Mode). No physical scan happened."
@@ -350,52 +414,45 @@ private fun SessionCard(
                 SessionOrigin.NONE -> null
             }
             if (originNote != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    originNote,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Cream.copy(alpha = 0.82f),
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(2.dp),
+                    color = OnLime.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, OnLime.copy(alpha = 0.22f)),
+                    tonalElevation = 0.dp,
+                ) {
+                    Text(
+                        text = originNote,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = OnLime.copy(alpha = 0.94f),
+                    )
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            HorizontalDivider(color = OnLime.copy(alpha = 0.24f))
+            Spacer(Modifier.height(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SessionStat(
+                    label = "STARTED",
+                    value = formatClock(context, session.startedAt),
+                    modifier = Modifier.weight(1f),
+                    dark = true,
+                )
+                SessionStat(
+                    label = "PAUSED APPS",
+                    value = pausedCount.toString(),
+                    modifier = Modifier.weight(1f),
+                    dark = true,
                 )
             }
-            Spacer(Modifier.height(22.dp))
-            HorizontalDivider(color = Cream.copy(alpha = 0.14f))
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Started",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Cream.copy(alpha = 0.55f),
-                    )
-                    Text(
-                        formatClock(context, session.startedAt),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Cream,
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        "Paused apps",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Cream.copy(alpha = 0.55f),
-                    )
-                    Text(
-                        pausedCount.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Cream,
-                    )
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            OutlinedButton(
+            Spacer(Modifier.height(18.dp))
+            PosterOutlinedButton(
+                text = "End session",
                 onClick = onEnd,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Cream.copy(alpha = 0.3f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Cream),
-            ) {
-                Text("End session")
-            }
+                contentColor = OnLime,
+                borderColor = OnLime,
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 if (origin == SessionOrigin.SIMULATED) {
@@ -406,42 +463,81 @@ private fun SessionCard(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall,
-                color = Cream.copy(alpha = 0.6f),
+                color = OnLime.copy(alpha = 0.76f),
             )
         }
     }
 }
 
 @Composable
+private fun SessionStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    dark: Boolean = false,
+) {
+    val borderColor = if (dark) OnLime.copy(alpha = 0.24f) else Outline
+    val labelColor = if (dark) OnLime.copy(alpha = 0.70f) else Muted
+    val valueColor = if (dark) OnLime else Ink
+    Column(
+        modifier = modifier
+            .border(1.dp, borderColor, RoundedCornerShape(2.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = labelColor,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall,
+            color = valueColor,
+        )
+    }
+}
+
+@Composable
 private fun SetupWarningCard(issues: List<String>, onOpenSetup: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(2.dp),
         color = AmberContainer,
+        border = BorderStroke(1.dp, Amber.copy(alpha = 0.8f)),
         modifier = Modifier.fillMaxWidth(),
+        tonalElevation = 0.dp,
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
             Icon(
                 Icons.Rounded.Warning,
                 contentDescription = null,
-                tint = Color(0xFF7A4B00),
-                modifier = Modifier.size(22.dp),
+                tint = WarningInk,
+                modifier = Modifier.size(21.dp),
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Finish setup", style = MaterialTheme.typography.titleMedium, color = Ink)
-                Spacer(Modifier.height(2.dp))
+                Text(
+                    "FINISH SETUP",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Ink,
+                )
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = issues.first() + if (issues.size > 1) " (+${issues.size - 1} more)" else "",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Ink.copy(alpha = 0.75f),
+                    color = Ink.copy(alpha = 0.82f),
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 TextButton(
                     onClick = onOpenSetup,
                     contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.height(32.dp),
                 ) {
-                    Text("Open setup", style = MaterialTheme.typography.labelLarge, color = Forest)
+                    Text(
+                        "OPEN SETUP",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Forest,
+                    )
                 }
             }
         }
@@ -449,19 +545,22 @@ private fun SetupWarningCard(issues: List<String>, onOpenSetup: () -> Unit) {
 }
 
 @Composable
-private fun ChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) Ink else CardColor,
-        contentColor = if (selected) Paper else Ink,
-        border = BorderStroke(1.dp, if (selected) Ink else Outline.copy(alpha = 0.6f)),
+        shape = RoundedCornerShape(2.dp),
+        color = if (selected) Lime else CardColor,
+        contentColor = if (selected) OnLime else Ink,
+        border = BorderStroke(1.dp, if (selected) Lime else Outline),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Text(
-            text = label,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            text = label.uppercase(),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = if (selected) FontWeight.W700 else FontWeight.W600,
+            ),
         )
     }
 }
@@ -475,19 +574,15 @@ private fun TagCard(
 ) {
     val tag = data.tagUid
     val simulatedTag = tag == SIMULATED_TAG_UID
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = CardColor,
-        border = BorderStroke(1.dp, Outline.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+    FlatCard(contentPadding = PaddingValues(18.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier
                         .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(PrimaryContainer),
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(PrimaryContainer)
+                        .border(1.dp, Forest.copy(alpha = 0.25f), RoundedCornerShape(2.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -527,12 +622,21 @@ private fun TagCard(
             }
             if (tag != null) {
                 Spacer(Modifier.height(14.dp))
-                Surface(shape = RoundedCornerShape(12.dp), color = Paper) {
+                Surface(
+                    shape = RoundedCornerShape(2.dp),
+                    color = Paper,
+                    border = BorderStroke(1.dp, Outline),
+                    tonalElevation = 0.dp,
+                ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(if (simulatedTag) "TAG" else "UID", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        Text(
+                            if (simulatedTag) "TAG" else "UID",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Muted,
+                        )
                         Spacer(Modifier.width(12.dp))
                         Text(
                             if (simulatedTag) "Simulated test tag (not physical)" else formatUid(tag),
@@ -555,22 +659,25 @@ private fun TagCard(
             }
             Spacer(Modifier.height(16.dp))
             if (!active && !(simulatedTag && !access.nfcAvailable)) {
-                OutlinedButton(
-                    onClick = { context.startActivity(NfcScanActivity.configureIntent(context)) },
-                    enabled = access.nfcAvailable,
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Forest.copy(alpha = 0.4f)),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Forest),
-                ) {
-                    Icon(Icons.Rounded.Nfc, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        when {
+                if (tag == null) {
+                    PosterButton(
+                        text = "Register tag",
+                        onClick = { context.startActivity(NfcScanActivity.configureIntent(context)) },
+                        enabled = access.nfcAvailable,
+                        icon = Icons.Rounded.Nfc,
+                        height = 48.dp,
+                    )
+                } else {
+                    PosterOutlinedButton(
+                        text = when {
                             simulatedTag -> "Replace with real tag"
-                            tag == null -> "Register tag"
                             else -> "Replace tag"
                         },
+                        onClick = { context.startActivity(NfcScanActivity.configureIntent(context)) },
+                        enabled = access.nfcAvailable,
+                        icon = Icons.Rounded.Nfc,
+                        contentColor = Forest,
+                        borderColor = Forest,
                     )
                 }
             }
@@ -600,13 +707,8 @@ private fun PausedAppsCard(
     active: Boolean,
     onOpenApps: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = CardColor,
-        border = BorderStroke(1.dp, Outline.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+    FlatCard(contentPadding = PaddingValues(18.dp)) {
+        Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Paused apps", style = MaterialTheme.typography.titleMedium, color = Ink)
@@ -620,8 +722,15 @@ private fun PausedAppsCard(
                         color = Muted,
                     )
                 }
-                TextButton(onClick = onOpenApps) {
-                    Text("Choose", color = Forest, fontWeight = FontWeight.SemiBold)
+                TextButton(
+                    onClick = onOpenApps,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        "CHOOSE",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Forest,
+                    )
                 }
             }
             if (count == 0) {
@@ -638,8 +747,9 @@ private fun PausedAppsCard(
                         Box(
                             Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(Paper),
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Paper)
+                                .border(1.dp, Outline, RoundedCornerShape(2.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (icon != null) {
@@ -650,7 +760,11 @@ private fun PausedAppsCard(
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             } else {
-                                Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = Muted)
+                                Text(
+                                    "${index + 1}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Muted,
+                                )
                             }
                         }
                     }
@@ -658,14 +772,14 @@ private fun PausedAppsCard(
                         Box(
                             Modifier
                                 .size(42.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(PrimaryContainer),
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(Lime),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 "+${count - icons.size}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = OnPrimaryContainer,
+                                color = OnLime,
                             )
                         }
                     }

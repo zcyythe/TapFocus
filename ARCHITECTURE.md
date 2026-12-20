@@ -65,8 +65,12 @@ Source: [TapFocusApp.kt](app/src/main/java/com/tapfocus/app/TapFocusApp.kt#L10)
 - **Inputs / triggers:** Android process creation (`onCreate()` at line 14).
 - **Outputs:** exposes `store` (`lazy { FocusStore(this) }`, line 11).
 - **Responsibilities / internal logic:** creates an application-wide
-  `CoroutineScope(SupervisorJob() + Dispatchers.IO)` and launches `store.expireIfNeeded()` once.
-  Creating the lazy `store` is what triggers the DataStore setup when first accessed.
+  `CoroutineScope(SupervisorJob() + Dispatchers.IO)` with a `CoroutineExceptionHandler` that
+  logs failures, and launches `store.expireIfNeeded()` then `store.reconcileDeveloperMode()`
+  once. Creating the lazy `store` is what triggers the DataStore setup when first accessed.
+  It also exposes `configureToken` (a random per-process secret used by `NfcScanActivity`
+  configure mode) and `mainUiVisible` (set by `MainActivity.onResume`/`onPause`, read by the
+  Accessibility service so the overlay never covers TapFocus's own main UI).
 - **Data read/written:** reads the session keys and may clear an expired session (via
   `expireIfNeeded`).
 - **Calls:** `FocusStore.expireIfNeeded()` at line 16.
@@ -85,18 +89,24 @@ Source: [FocusStore.kt](app/src/main/java/com/tapfocus/app/data/FocusStore.kt#L3
   `FocusAccessibilityService`, `BootReceiver`, `TapFocusApp`.
 - **Outputs:** `data: Flow<FocusData>` (line 38) and `Boolean` / `ToggleResult` results.
 - **Responsibilities / internal logic:**
-  - Maps preferences to `FocusData` (line 23). An `IOException` while reading falls back to
-    `emptyPreferences()`; other exceptions propagate.
-  - All session/tag read-modify-write operations take a process-wide `Mutex` (line 35) around
-    `DataStore.edit`. `completeOnboarding`, `setDuration`, `setDeveloperMode`, `setBlocked` rely
-    on DataStore's atomic `edit` and do not take the mutex.
-  - `setTag(rawUid)` (line 79): normalizes the UID and stores it only when no active session
-    exists; clears a stale expired session first; resets `last_scan_at` to `0`; returns `false`
-    when a session is active.
+  - Maps preferences to `FocusData`. The DataStore is created with
+    `ReplaceFileCorruptionHandler { emptyPreferences() }`. The `data` flow logs any read
+    failure, emits `FocusData()` defaults so the UI and service do not keep stale state, then
+    retries every 2 s; it does not terminate on a read error.
+  - All session/tag/developer-mode read-modify-write operations take a process-wide `Mutex`
+    around `DataStore.edit`. `completeOnboarding`, `setDuration`, `setBlocked` rely on
+    DataStore's atomic `edit` and do not take the mutex.
+  - `setDeveloperMode(enabled)` writes `developer_mode`, then reconciles: when disabled, a
+    `tag_uid` equal to `SIMULATED-TEST-TAG` is removed and an active simulated session is
+    ended. `reconcileDeveloperMode()` runs the same cleanup at startup and boot.
+  - `setTag(rawUid)` returns `SetTagResult` (`Saved`, `SessionActive`, `InvalidUid`). It rejects
+    blank/over-long UIDs, normalizes the UID and stores it only when no active session exists;
+    clears a stale expired session first; resets `last_scan_at` to `0`.
   - `toggleByTag(rawUid, origin = PHYSICAL)` (line 93): builds the current `Session` from
     preferences, calls the pure `toggleSession(...)`, persists the outcome per `TagAction`
     (see §3.3), and returns the `ToggleResult`.
-  - `endSession()` (line 140): clears session keys under the mutex.
+  - `endSession()`: clears session keys and resets `last_scan_at` to `0` under the mutex, so a
+    tag tap right after a manual end is not debounced.
   - `expireIfNeeded()` (line 146): clears the session only when `session_active == true`,
     `session_ends_at > 0` and `now >= session_ends_at`.
   - `isActive(prefs, now)` (line 157): `session_active == true` and (`ends_at == 0` or now before
@@ -157,24 +167,26 @@ Source: [FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/servic
 - **Outputs:** adds/removes a `BlockOverlayHost` window; launches `store.expireIfNeeded()`;
   writes one log line on overlay failure (`Log.e("TapFocus", ...)`).
 - **Responsibilities / internal logic:**
-  - `onCreate()` (line 34): snapshots `homePackages(this)` and `launchablePackages(this)` once,
-    then collects `store.data` on `Dispatchers.Main.immediate`; each emission updates `data` and
-    calls `onDataChanged`.
-  - `onDataChanged(value)` (line 46): if the session is not active at `now`, hides any overlay,
-    cancels the expiry job, and launches `expireIfNeeded()` when `session.active` is still true
-    (i.e. expired but not yet cleared). If active, calls `scheduleExpiry`.
-  - `scheduleExpiry(session)` (line 61): cancels the old job. For `endsAt > 0`, delays until
-    `endsAt - now` and then calls `expireIfNeeded()`. Open-ended sessions (`endsAt == 0`) get no
-    timer.
-  - `onAccessibilityEvent(event)` (line 74): ignores non-`TYPE_WINDOW_STATE_CHANGED` events and
-    events with no package name, and ignores its own package. If the session is inactive: hides
-    an existing overlay and triggers `expireIfNeeded()` if the stored flag is still active.
-    Otherwise:
-    - package in `homeApps` → `hideOverlay()`.
-    - package in `session.blockedPackages` → if the same package already has a showing overlay,
-      return; otherwise `showOverlay(pkg, session)`.
-    - else if package in `launchableApps` → `hideOverlay()`.
-    - any other package (keyboards, system dialogs, System UI) → nothing (overlay stays).
+  - `onCreate()`: snapshots `homePackages(this)` and `launchablePackages(this)`, registers a
+    package broadcast receiver (added/removed/replaced/changed) that refreshes those sets, then
+    collects `store.data` on `Dispatchers.Main.immediate` with a logging
+    `CoroutineExceptionHandler`; each emission updates `data` and calls `onDataChanged`.
+  - `onDataChanged(value)`: if the session is not active at `now`, hides any overlay, cancels
+    the expiry job, and launches `expireIfNeeded()` when `session.active` is still true (expired
+    but not yet cleared). If active, calls `scheduleExpiry` and re-evaluates the overlay for the
+    tracked `foregroundPackage` (`reconcileForeground`); this shows the overlay when a session
+    starts while a blocked app is already in the foreground. `MainActivity` visibility
+    (`mainUiVisible`) stops the overlay from covering TapFocus's own UI.
+  - `scheduleExpiry(session)`: cancels the old job. For `endsAt > 0`, loops: compute
+    `expiryDelayMs(endsAt, now)`, stop at 0, otherwise `delay(wait)`. After the loop calls
+    `expireIfNeeded()`, which re-checks the wall clock. Open-ended sessions get no timer.
+  - `onAccessibilityEvent(event)`: ignores non-`TYPE_WINDOW_STATE_CHANGED` events, events with
+    no package name, and its own package. Otherwise records `foregroundPackage = pkg` and
+    delegates to pure `overlayDirectiveFor(...)` (in `service/OverlayPolicy.kt`):
+    inactive → `Hide`; home package → `Hide`; package in `session.blockedPackages` → `Show`
+    (skipped when the same package already has a showing overlay); other launchable app →
+    `Hide`; keyboard/system dialog/System UI/own package → `Keep`. On `Hide` with an expired
+    but still flagged session it launches `expireIfNeeded()`.
   - `showOverlay(packageName, session)` (line 99): hides any existing overlay; resolves app label
     and icon with `appIdentity()`; builds `endLabel` = `"Ends at " + DateFormat.getTimeFormat(...)`
     for timed sessions or `"Ends when you tap your tag"` for open-ended sessions; creates a
@@ -193,10 +205,11 @@ Source: [FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/servic
 - **Dependencies / failure conditions:** Accessibility permission must be enabled. If disabled,
   the service stops and blocked apps open normally until re-enabled. If
   `windowManager.addView` throws, `show()` returns `false` and only a log line is emitted.
-  `homeApps`/`launchableApps` are snapshots taken in `onCreate`; installing/removing launchers
-  needs a service restart (process restart or permission toggle) to refresh them. Detection uses
-  window-state events only, so the blocked app may draw briefly before the overlay appears
-  (documented in README as a short visual flash; unverified here).
+  `homeApps`/`launchableApps` are re-read when package add/remove/replace/change broadcasts
+  arrive and on a `reconcileForeground` call; the package receiver is unregistered in
+  `onDestroy`. Detection uses window-state events plus the session-data reconcile, so a blocked
+  app can still draw briefly before the overlay appears (documented in README as a short visual
+  flash; unverified here).
 - **Permissions:** bound with `BIND_ACCESSIBILITY_SERVICE`; service config uses
   `canRetrieveWindowContent="false"` and only `typeWindowStateChanged`. Produces
   `TYPE_ACCESSIBILITY_OVERLAY` windows through the enabled service, so no
@@ -223,11 +236,12 @@ Sources: [BlockOverlay.kt](app/src/main/java/com/tapfocus/app/service/BlockOverl
     `TYPE_ACCESSIBILITY_OVERLAY`, flags `LAYOUT_IN_SCREEN | LAYOUT_NO_LIMITS |
     HARDWARE_ACCELERATED | KEEP_SCREEN_ON`, `PixelFormat.TRANSLUCENT`, top/start gravity, and
     short-edge cutout mode on API 28+.
-  - On success stores references, sets `isShowing = true`, moves the owner to `RESUMED`, requests
-    focus and returns `true`. On exception it destroys the owner, removes child views and returns
-    `false`.
-- **`hide()`:** removes the view with `removeViewImmediate`, removes all children, destroys the
-  owner, clears state.
+  - Right after `addView` succeeds it stores `root`/`owner` and sets `isShowing = true`, so any
+    later exception (lifecycle resume, focus request) calls `hide()` and cannot leak the window.
+    It then moves the owner to `RESUMED`, requests focus and returns `true`. If `addView` throws,
+    it destroys the owner, removes child views, logs and returns `false`.
+- **`hide()`:** clears state, removes the view with `removeViewImmediate` (logging failure),
+  removes all children and always destroys the owner if one exists.
 - **`BlockScreen` inputs:** `appLabel`, `appIcon: ImageBitmap?`, `endLabel`, `onLeave`. It draws a
   dark grid background, the TapFocus brand mark, a "FOCUS ON" badge, the paused app icon (or a
   lock icon when `appIcon == null`), the heading "PAUSE *here*.", the sentence
@@ -254,10 +268,11 @@ Source: [NfcScanActivity.kt](app/src/main/java/com/tapfocus/app/nfc/NfcScanActiv
   Ndef, NdefFormatable, MifareClassic, MifareUltralight), label `TapFocus tag`.
 - **Fields:** `configuring`, `handled` (registration only), `readerEnabled`, `nfcAdapter`.
 - **Lifecycle / logic:**
-  - `onCreate()` (line 79): sets `configuring` from extra `mode == "configure"`. In configure
-    mode, enables edge-to-edge and sets `ConfigureTagScreen(onCancel = { finish() })`. In tag
-    mode, reads a UID from the intent and calls `toggle(uid)`; if no UID can be parsed, calls
-    `finish()` silently.
+  - `onCreate()`: `configuring` is true only when extra `mode == "configure"` **and** extra
+    `token` equals `TapFocusApp.configureToken` (a per-process secret only TapFocus can supply).
+    In configure mode, enables edge-to-edge and sets `ConfigureTagScreen(onCancel = { finish() })`.
+    In tag mode, reads a UID from the intent and calls `toggle(uid)`; if no UID can be parsed,
+    calls `finish()` silently.
   - `onNewIntent(intent)` (line 98): updates the intent; parses UID; calls `configure(uid)` in
     configure mode or `toggle(uid)` otherwise.
   - `onResume()` (line 105): only in configure mode and not yet handled; gets the default
@@ -281,11 +296,11 @@ Source: [NfcScanActivity.kt](app/src/main/java/com/tapfocus/app/nfc/NfcScanActiv
     `ON_RESUME` and shows one of three messages: NFC unavailable, NFC off (plus an
     "Open NFC settings" button), or scan instructions. Has a Cancel button and a footer note
     that only the public ID is stored on the phone.
-  - `uidFromIntent` (line 296) prefers `NfcAdapter.EXTRA_ID` (ByteArray), falls back to
-    `EXTRA_TAG.id` (via deprecated `getParcelableExtra`). `uidFromBytes` (line 306) formats each
-    byte as uppercase two-digit hex joined by `:` (e.g. `04:A2:1B:3C`).
-  - `configureIntent(context)` (line 293): builds the explicit intent with `mode=configure`; used
-    by Setup and Focus.
+  - `uidFromIntent`: requires action `NfcAdapter.ACTION_TECH_DISCOVERED` and a real
+    `NfcAdapter.EXTRA_TAG`; if `EXTRA_ID` is present it must equal `tag.id`. It formats the ID
+    with pure `formatTagUid` (uppercase hex joined by `:`, e.g. `04:A2:1B:3C`); empty IDs
+    return `null`. `configureIntent(context)` builds the explicit intent with `mode=configure`
+    and the per-process `token`; used by Setup and Focus.
 - **Data read/written:** `tag_uid`, `last_scan_at`, session keys through `FocusStore`; system
   access via `readSystemAccess`.
 - **Failure conditions:** no NFC adapter or NFC disabled means reader mode is not enabled and no
@@ -303,7 +318,8 @@ Source: [BootReceiver.kt](app/src/main/java/com/tapfocus/app/receiver/BootReceiv
 - **Trigger:** `android.intent.action.BOOT_COMPLETED` and
   `android.intent.action.MY_PACKAGE_REPLACED` (manifest `exported="true"`).
 - **Logic:** ignores other actions; calls `goAsync()`; on `Dispatchers.IO` runs
-  `TapFocusApp.store.expireIfNeeded()` and always calls `pending.finish()`.
+  `TapFocusApp.store.expireIfNeeded()` and `TapFocusApp.store.reconcileDeveloperMode()`; catches
+  and logs errors, and always calls `pending.finish()`.
 - **Effect:** clears a timed session whose `ends_at` has passed while the phone was off. An
   unexpired session or an open-ended session is left untouched (it stays "active" in DataStore
   after reboot). The receiver does **not** start the Accessibility service or any Activity.
@@ -327,7 +343,8 @@ Sources: [MainActivity.kt](app/src/main/java/com/tapfocus/app/ui/MainActivity.kt
   - `apps` → `AppsScreen(data, store)`
   - `setup` → `SetupScreen(data, store, access, active, onOpenApps)`
   It computes `access = rememberSystemAccess()` and
-  `active = data.session.isActiveAt(System.currentTimeMillis())` on each recomposition, and renders
+  `active = rememberSessionActive(data.session)` (recomputed on session changes and once at the
+  exact expiry moment, not continuously), passes `active` to Apps and Setup, and renders
   `PosterBottomBar` in the `Scaffold` bottom bar. Tab presses use `openRoute` with
   `popUpTo(startDestination) { saveState = true }`, `launchSingleTop = true`,
   `restoreState = true`. In-screen buttons use plain `navigate("apps"|"setup") { launchSingleTop }`.
@@ -370,10 +387,14 @@ Sub-composables worth knowing when changing code:
   `FlatCard`, `PosterButton`, `PosterOutlinedButton`, `IndexTile`, `MetaLine`, `IndexNumber`.
   `SectionLabel` (line 89), `IndexTile` (line 266) and `IndexNumber` (line 324) are currently
   unused by any screen.
-- Theme: [Theme.kt](app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt) — colour tokens,
-  Archivo / Barlow Condensed / Instrument Serif families, typography and 2–4 dp shapes.
-  Naming note: `Forest` is the blue accent `0xFF2F5BFF`; `DeepForest` is navy `0xFF0A1B2A`;
-  `Paper`/`Cream` are `0xFFF2EFE7`.
+- Theme: [Theme.kt](app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt) — logo palette
+  (`LogoBlack`, `LogoWhite`, `Lime`, `OnLime`), theme-aware colour tokens as `@Composable`
+  getters, Archivo / Barlow Condensed / Instrument Serif families, typography and 2–4 dp
+  shapes, light and dark schemes, `resolveDarkTheme`, `ApplySystemBars`, and
+  `TapFocusTheme(darkTheme)`. `Forest` is the theme accent (lime `0xFFC6F13A` in dark mode,
+  dark lime `0xFF4F6600` in light mode); `DeepForest`/`Cream` are fixed logo black/white.
+  The saved `ThemeMode` (`SYSTEM`/`LIGHT`/`DARK`, key `theme_mode`) is set in Setup →
+  Appearance; the pause overlay is always dark.
 
 ### 2.10 Utilities
 
@@ -399,9 +420,11 @@ Sub-composables worth knowing when changing code:
 - `readSystemAccess(context)` (line 29): `NfcAdapter.getDefaultAdapter(context)` (`nfcAvailable =
   adapter != null`, `nfcEnabled = adapter?.isEnabled == true`),
   `PowerManager.isIgnoringBatteryOptimizations(packageName)`, and `isAccessibilityEnabled`.
-- `isAccessibilityEnabled(context)` (line 40): requires `Settings.Secure.ACCESSIBILITY_ENABLED ==
-  1` **and** a colon-separated entry in `ENABLED_ACCESSIBILITY_SERVICES` matching
-  `ComponentName(context, FocusAccessibilityService::class.java)`.
+- `isAccessibilityEnabled(context)`: returns true when `AccessibilityManager`'s enabled-service
+  list contains the service component; otherwise it checks `ACCESSIBILITY_ENABLED == 1` and a
+  colon-separated entry in `ENABLED_ACCESSIBILITY_SERVICES` (full or `.` short form, parsed by
+  pure `util/AccessibilityRules.kt`). This is a best-effort heuristic; OEM variation is
+  possible.
 - `rememberSystemAccess()` (line 58): Compose state refreshed on construction and on every
   `Lifecycle.Event.ON_RESUME` of the current `LocalLifecycleOwner`.
 - `openAccessibilitySettings` (line 72): `ACTION_ACCESSIBILITY_SETTINGS`.
@@ -424,12 +447,12 @@ and mapped in `FocusData` (line 23). File: `tapfocus.preferences_pb` in app-priv
 |---|---|---|---|---|---|
 | `blocked_packages` | `Set<String>` | empty set | `setBlocked()` from Apps | removals via `setBlocked(pkg,false)` | `FocusData.blockedPackages` |
 | `session_blocked_packages` | `Set<String>` | empty set | `toggleByTag` on `Started` (snapshot of current `blocked_packages`) | `clearSession` (removed) | `FocusData.session.blockedPackages` |
-| `tag_uid` | `String` | `null` | `setTag()` (normalized) — triggered by real scan or Developer/Test Mode | replaced by `setTag()` only when no active session | `FocusData.tagUid`, also `FocusData.session.tagUid` |
+| `tag_uid` | `String` | `null` | `setTag()` (normalized) — triggered by real scan or Developer/Test Mode | replaced by `setTag()` only when no active session; removed when Developer/Test Mode is turned off while it is the simulated placeholder (`reconcileDeveloperMode`) | `FocusData.tagUid`, also `FocusData.session.tagUid` |
 | `duration_minutes` | `Int` | `45` (`DEFAULT_DURATION_MINUTES`) | `setDuration()` from Focus chips (0/25/45/60) | never | `FocusData.durationMinutes` |
 | `session_active` | `Boolean` | `false` | `toggleByTag` on `Started` (`true`) | `clearSession` (`false`) | `FocusData.session.active` |
 | `session_started_at` | `Long` (ms) | `0` | `toggleByTag` on `Started` (`now`) | `clearSession` (`0`) | `FocusData.session.startedAt` |
 | `session_ends_at` | `Long` (ms) | `0` | `toggleByTag` on `Started` (`now + minutes*60000`, or `0` = open-ended) | `clearSession` (`0`) | `FocusData.session.endsAt` |
-| `last_scan_at` | `Long` (ms) | `0` | `toggleByTag` on `Started`/`Ended` (`now`); reset to `0` by `setTag()` | never cleared by `clearSession`/`endSession` | `FocusData.lastScanAt` |
+| `last_scan_at` | `Long` (ms) | `0` | `toggleByTag` on `Started`/`Ended` (`now`); reset to `0` by `setTag()` and `endSession()` | not cleared by timer expiry (`clearSession` alone) | `FocusData.lastScanAt` |
 | `onboarded` | `Boolean` | `false` | `completeOnboarding()` | never | `FocusData.onboarded` |
 | `developer_mode` | `Boolean` | `false` | `setDeveloperMode()` from Setup switch | never | `FocusData.developerMode` |
 | `session_origin` | `String` | absent → `NONE` | `toggleByTag` on `Started` (`PHYSICAL` or `SIMULATED` name) | `clearSession` (removed) | `FocusData.sessionOrigin` |
@@ -525,9 +548,10 @@ Implemented in `DeveloperTestModeCard`
   and the wording of Focus issues when Developer Mode is on:
   - no NFC hardware → "No NFC hardware. Simulated NFC is in Setup."
   - no tag → "No tag is registered. Register a test tag in Setup."
-- Turning Developer/Test Mode off hides the card. If `tag_uid` is still `SIMULATED-TEST-TAG`, no
-  real tag can match it and the simulate controls are hidden; the user must register a real tag
-  (if NFC is available) or re-enable Developer/Test Mode. (No automatic cleanup exists.)
+- Turning Developer/Test Mode off hides the card and reconciles stored state: if `tag_uid` is
+  `SIMULATED-TEST-TAG` it is removed (and `last_scan_at` reset), and an active session with
+  origin `SIMULATED` is ended. A real registered tag and a physical session are untouched.
+  Startup and boot run the same reconcile for data written by older builds.
 - The Setup core-step "NFC tag" counts `tagUid != null` regardless of whether it is the
   simulated ID; the NFC step still requires an NFC adapter that is enabled.
 
@@ -562,11 +586,15 @@ session ends. Where it is shown or used:
 - Debounce is time-based: `SCAN_DEBOUNCE_MS = 2_000L` in `toggleSession`, using persisted
   `last_scan_at`. It applies to real NFC and simulated taps because both go through
   `FocusStore.toggleByTag` → `toggleSession`.
+- Order of checks in `toggleSession`: `NoTag` (nothing configured) → `WrongTag` (blank or
+  non-matching scanned tag) → `Ignored` (matching tag inside debounce) → `Ended` (active) →
+  `Started`. A wrong tag is therefore always reported as `WrongTag`, even inside the debounce of
+  a previous valid scan.
 - Only successful `Started`/`Ended` transitions update `last_scan_at`; `Ignored`, `NoTag` and
-  `WrongTag` leave it unchanged. `setTag` resets it to `0`.
+  `WrongTag` leave it unchanged. `setTag` and manual `endSession` reset it to `0`.
 - Guard `now >= lastScanAt` prevents a backwards clock from blocking taps indefinitely.
-- Because `endSession()` does not reset `last_scan_at`, a tag tap within 2 seconds of the last
-  scan that ended a session is ignored even after a manual end.
+- Manual `endSession()` resets `last_scan_at`, so the next valid scan starts a session at once.
+  Timer expiry leaves it unchanged; tapping after expiry starts a new session (intended).
 - Accessibility duplicate events: `onAccessibilityEvent` ignores a repeat event for the package
   whose overlay is already showing (`overlayPackage == pkg && overlayHost?.isShowing == true`).
   Non-launchable packages do not dismiss the overlay. `NfcScanActivity` guards registration with
@@ -577,11 +605,13 @@ session ends. Where it is shown or used:
 
 ## 4. Subsystems and dependencies (from the Graphify graph)
 
-Graph snapshot: Graphify `0.9.131`, `graphify-out/graph.json` — **375 nodes, 1088 edges,
-19 communities**; 99% `EXTRACTED`, 1% `INFERRED`, 0% `AMBIGUOUS`; no import cycles detected.
-The graph covers the 19 Kotlin source/test files under `app/src` (23 code files scanned including
-Gradle scripts; `app/build.gradle.kts` produced a syntax-error warning and no symbols). It does
-**not** cover the manifest, XML resources, fonts or Markdown docs.
+Graph snapshot: Graphify `0.9.131`, `graphify-out/graph.json` — **434 nodes, 1264 edges,
+18 communities** (6 shown, 12 thin omitted); 99% `EXTRACTED`, 1% `INFERRED`, 0% `AMBIGUOUS`.
+The graph was refreshed after the audit fixes (`graphify update .`; working tree on commit
+`c9d3e672` plus uncommitted audit changes). It covers the Kotlin source/test files under
+`app/src`, including the two new pure helper files `service/OverlayPolicy.kt` and
+`util/AccessibilityRules.kt`. It does **not** cover the manifest, XML resources, fonts or
+Markdown docs.
 
 Major subsystems (inferred from source, consistent with graph communities):
 
@@ -671,6 +701,8 @@ contacts, location, camera, microphone, advertising ID.
   the Accessibility service is running again. State remains in DataStore.
 - **Clock change:** remaining time is computed from `System.currentTimeMillis()` against
   `ends_at`; changing the clock changes expiry.
-- **DataStore read `IOException`:** `FocusStore.data` emits empty preferences (all defaults).
+- **DataStore read failure:** corruption resets the file via `ReplaceFileCorruptionHandler`;
+  other read errors are logged, emit `FocusData()` defaults, and retry every 2 s. Write failures
+  are not caught per UI call.
 - **Process death:** all durable state is in DataStore; `TapFocusApp.onCreate` clears expired
   sessions on next process start.

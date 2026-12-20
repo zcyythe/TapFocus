@@ -1,5 +1,6 @@
 package com.tapfocus.app.util
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -7,6 +8,7 @@ import android.net.Uri
 import android.nfc.NfcAdapter
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -37,8 +39,25 @@ fun readSystemAccess(context: Context): SystemAccess {
     )
 }
 
+/**
+ * Heuristic detection. Two independent sources are checked:
+ * 1. AccessibilityManager's enabled-service list (runtime view of bound services).
+ * 2. The secure settings string (works even when the manager list is empty).
+ * If either source reports the service as enabled, it is treated as enabled. Some OEM ROMs may
+ * format these sources differently; this is best-effort and cannot guarantee every device.
+ */
 fun isAccessibilityEnabled(context: Context): Boolean {
     val expected = ComponentName(context, FocusAccessibilityService::class.java)
+    val manager = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+    val fromManager = runCatching {
+        manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            ?.any { info ->
+                val serviceInfo = info.resolveInfo?.serviceInfo ?: return@any false
+                ComponentName(serviceInfo.packageName, serviceInfo.name) == expected
+            } == true
+    }.getOrDefault(false)
+    if (fromManager) return true
+
     val enabledSetting = Settings.Secure.getString(
         context.contentResolver,
         Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
@@ -48,10 +67,12 @@ fun isAccessibilityEnabled(context: Context): Boolean {
         Settings.Secure.ACCESSIBILITY_ENABLED,
         0,
     ) == 1
-    if (!accessibilityOn || enabledSetting.isNullOrBlank()) return false
-    return enabledSetting.split(':').any {
-        ComponentName.unflattenFromString(it.trim()) == expected
-    }
+    return isAccessibilityListed(
+        accessibilityOn = accessibilityOn,
+        enabledServices = enabledSetting,
+        packageName = expected.packageName,
+        className = expected.className,
+    )
 }
 
 @Composable

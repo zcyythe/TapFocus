@@ -105,9 +105,12 @@ broad source exploration.
 - **Do not change app behaviour for a visual/copy change.** The current working tree contains an
   uncommitted "editorial poster" restyle that intentionally touches only UI/theme/fonts; keep
   session, persistence, NFC, service, and receiver behaviour intact.
-- **UI conventions (current restyle):** flat 2–4 dp corners, no shadows/gradients, local fonts
-  (Archivo, Barlow Condensed, Instrument Serif), palette tokens in `Theme.kt`. `Forest` is the
-  blue accent `0xFF2F5BFF`; `DeepForest` is navy `0xFF0A1B2A` (names are legacy).
+- **UI conventions (logo theme):** flat 2–4 dp corners, no shadows/gradients, local fonts
+  (Archivo, Barlow Condensed, Instrument Serif), palette tokens in `Theme.kt`. Brand colours
+  come from the logo: black, warm white `#F7F5EE`, lime `#C6F13A`. `Forest` is the theme
+  accent (lime in dark mode, dark lime `#4F6600` for readable text in light mode). Theme
+  tokens are `@Composable` getters, so screens switch with light/dark mode. Theme choice is
+  saved as `ThemeMode` (`SYSTEM`/`LIGHT`/`DARK`) and set in Setup → Appearance.
 - **Build environment (this VM, if not already installed):** JDK 17 at `/tmp/ta-jdk`, Android SDK
   at `/tmp/ta-android-sdk`, Gradle user home `/tmp/ta-gradle`:
 

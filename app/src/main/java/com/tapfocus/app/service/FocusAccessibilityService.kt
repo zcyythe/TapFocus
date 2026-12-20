@@ -1,15 +1,22 @@
 package com.tapfocus.app.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.content.ContextCompat
 import com.tapfocus.app.TapFocusApp
 import com.tapfocus.app.data.FocusData
 import com.tapfocus.app.data.Session
+import com.tapfocus.app.data.expiryDelayMs
 import com.tapfocus.app.util.appIdentity
 import com.tapfocus.app.util.homePackages
 import com.tapfocus.app.util.launchablePackages
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,26 +28,58 @@ import kotlinx.coroutines.launch
 import java.util.Date
 
 class FocusAccessibilityService : AccessibilityService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, error ->
+            Log.e(TAG, "Accessibility service task failed", error)
+        },
+    )
     private var data = FocusData()
     private var overlayHost: BlockOverlayHost? = null
     private var overlayPackage: String? = null
     private var expiryJob: Job? = null
     private var homeApps: Set<String> = emptySet()
     private var launchableApps: Set<String> = emptySet()
+    private var foregroundPackage: String? = null
+    private var packageReceiverRegistered = false
 
-    private val store get() = (application as TapFocusApp).store
+    private val app get() = application as TapFocusApp
+    private val store get() = app.store
+
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshPackageLists()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
-        homeApps = homePackages(this)
-        launchableApps = launchablePackages(this)
+        refreshPackageLists()
+        registerPackageReceiver()
         scope.launch {
             store.data.collect { value ->
                 data = value
                 onDataChanged(value)
             }
         }
+    }
+
+    private fun refreshPackageLists() {
+        homeApps = homePackages(this)
+        launchableApps = launchablePackages(this)
+    }
+
+    private fun registerPackageReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        runCatching {
+            ContextCompat.registerReceiver(this, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            packageReceiverRegistered = true
+        }.onFailure { Log.e(TAG, "Package receiver registration failed", it) }
     }
 
     private fun onDataChanged(value: FocusData) {
@@ -56,6 +95,33 @@ class FocusAccessibilityService : AccessibilityService() {
             return
         }
         scheduleExpiry(session)
+        // A session can start while a blocked app is already in the foreground (for example a
+        // physical tap over that app, or a simulated tap in Setup). Reconcile the overlay now.
+        reconcileForeground(session, ownUiVisible = app.mainUiVisible)
+    }
+
+    private fun reconcileForeground(session: Session, ownUiVisible: Boolean) {
+        val now = System.currentTimeMillis()
+        val pkg = foregroundPackage
+        when (
+            overlayDirectiveFor(
+                foregroundPackage = pkg,
+                session = session,
+                homePackages = homeApps,
+                launchablePackages = launchableApps,
+                now = now,
+                ownPackage = packageName,
+                ownUiVisible = ownUiVisible,
+            )
+        ) {
+            OverlayDirective.Show -> {
+                if (pkg != null && !(overlayPackage == pkg && overlayHost?.isShowing == true)) {
+                    showOverlay(pkg, session)
+                }
+            }
+            OverlayDirective.Hide -> hideOverlay()
+            OverlayDirective.Keep -> Unit
+        }
     }
 
     private fun scheduleExpiry(session: Session) {
@@ -65,8 +131,13 @@ class FocusAccessibilityService : AccessibilityService() {
             return
         }
         expiryJob = scope.launch {
-            val wait = session.endsAt - System.currentTimeMillis()
-            if (wait > 0L) delay(wait)
+            // Re-check the wall clock after every delay: a delayed coroutine can resume late
+            // after deep sleep or clock changes. Expiry itself is always decided by wall time.
+            while (true) {
+                val wait = expiryDelayMs(session.endsAt, System.currentTimeMillis())
+                if (wait <= 0L) break
+                delay(wait)
+            }
             store.expireIfNeeded()
         }
     }
@@ -76,23 +147,29 @@ class FocusAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName) return
 
+        foregroundPackage = pkg
         val now = System.currentTimeMillis()
         val session = data.session
-        if (!session.isActiveAt(now)) {
-            if (overlayHost != null) hideOverlay()
-            if (session.active) scope.launch { store.expireIfNeeded() }
-            return
-        }
-        if (pkg in homeApps) {
-            hideOverlay()
-            return
-        }
-        if (pkg in session.blockedPackages) {
-            if (overlayPackage == pkg && overlayHost?.isShowing == true) return
-            showOverlay(pkg, session)
-        } else if (pkg in launchableApps) {
-            // Ignore keyboards, system dialogs and system UI so they cannot dismiss the pause screen.
-            hideOverlay()
+        when (
+            overlayDirectiveFor(
+                foregroundPackage = pkg,
+                session = session,
+                homePackages = homeApps,
+                launchablePackages = launchableApps,
+                now = now,
+                ownPackage = packageName,
+                ownUiVisible = false,
+            )
+        ) {
+            OverlayDirective.Hide -> {
+                if (overlayHost != null) hideOverlay()
+                if (session.active && !session.isActiveAt(now)) scope.launch { store.expireIfNeeded() }
+            }
+            OverlayDirective.Show -> {
+                if (overlayPackage == pkg && overlayHost?.isShowing == true) return
+                showOverlay(pkg, session)
+            }
+            OverlayDirective.Keep -> Unit
         }
     }
 
@@ -132,6 +209,10 @@ class FocusAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         hideOverlay()
         expiryJob?.cancel()
+        if (packageReceiverRegistered) {
+            runCatching { unregisterReceiver(packageReceiver) }
+            packageReceiverRegistered = false
+        }
         scope.cancel()
         super.onDestroy()
     }

@@ -13,6 +13,11 @@ Status tags:
 For component details see [ARCHITECTURE.md](ARCHITECTURE.md); for data keys see
 [ARCHITECTURE.md §3](ARCHITECTURE.md#3-data-and-state).
 
+> **Audit update (2026-12-19):** the overlay is now re-evaluated when session data changes, not
+> only on window events; Developer/Test Mode off removes the simulated tag and ends a simulated
+> session; `NfcScanActivity` validates the dispatch action, `EXTRA_TAG`/`EXTRA_ID` and a
+> per-process configure token; manual end resets the scan debounce. See KNOWN_ISSUES.md §2.
+
 ---
 
 ## 1. Initial application launch
@@ -237,8 +242,10 @@ task affinity, transparent theme, no recents entry).
    - `FocusApp`/`FocusScreen` recompose; the countdown `LaunchedEffect` ticks every 500 ms while
      timed ([FocusScreen.kt](app/src/main/java/com/tapfocus/app/ui/screens/FocusScreen.kt#L99)).
 
-**Not triggered by this flow:** no overlay is added at start time by `onDataChanged`; the pause
-screen appears only when a blocked package later produces a window-state event (flow 10).
+**Overlay at start:** `onDataChanged` calls `reconcileForeground`. If the tracked foreground
+package is blocked (for example the app under the transparent NFC activity), the pause screen is
+shown immediately. If TapFocus's main UI is visible or the foreground package is unknown, it
+waits for the next window event (flow 10).
 **Failure branches:** `NoTag` / `WrongTag` (toasts below), `Ignored` (debounce, no toast),
 active-session state → `Ended` (flow 8). **Unverified:** real NFC dispatch timing and
 `TECH_DISCOVERED` delivery when the pause overlay is already showing.
@@ -289,26 +296,27 @@ Event delivered by the system (only `TYPE_WINDOW_STATE_CHANGED` is requested in 
 1. `if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return`.
 2. `val pkg = event.packageName?.toString() ?: return`.
 3. `if (pkg == packageName) return` — ignores TapFocus's own windows.
-4. Read `now = System.currentTimeMillis()`, `session = data.session` (the last value collected
-   from `FocusStore.data`; there can be a brief lag after a session mutation).
-5. If `!session.isActiveAt(now)`:
-   - If an overlay exists, `hideOverlay()`.
-   - If `session.active` is still true (expired but not yet cleared), launch
-     `store.expireIfNeeded()`.
-   - Return.
-6. `if (pkg in homeApps) { hideOverlay(); return }` — any home launcher package dismisses the
-   pause screen.
-7. `if (pkg in session.blockedPackages)`:
-   - If `overlayPackage == pkg && overlayHost?.isShowing == true`, return (duplicate event no-op).
-   - Else `showOverlay(pkg, session)`.
-8. `else if (pkg in launchableApps)` — another launchable app came forward → `hideOverlay()`.
-9. Any other package (keyboards/IME, system dialogs, System UI, non-launchable components) →
-   no action; an existing overlay stays.
+4. Record `foregroundPackage = pkg`, then read `now = System.currentTimeMillis()` and
+   `session = data.session` (the last value collected from `FocusStore.data`; there can be a
+   brief lag after a session mutation).
+5. Call pure `overlayDirectiveFor(pkg, session, homeApps, launchableApps, now, ownPackage,
+   ownUiVisible = false)`:
+   - `!session.isActiveAt(now)` → `Hide`: hide an existing overlay; if `session.active` is still
+     true (expired but not yet cleared), launch `store.expireIfNeeded()`.
+   - `pkg in homeApps` → `Hide`.
+   - `pkg in session.blockedPackages` → `Show`: skip when `overlayPackage == pkg &&
+     overlayHost?.isShowing == true`, otherwise `showOverlay(pkg, session)`.
+   - `pkg in launchableApps` (another launchable app) → `Hide`.
+   - Any other package (keyboards/IME, system dialogs, System UI, own package) → `Keep`; an
+     existing overlay stays.
+6. The same directive is re-evaluated by `onDataChanged` on every `FocusStore.data` emission
+   using the remembered `foregroundPackage`; when `MainActivity` is visible (`mainUiVisible`)
+   it returns `Keep` so TapFocus's own UI is never covered.
 
 **Data consumed:** `session.blockedPackages` (the snapshot from `session_blocked_packages`),
-`session.endsAt`, `homeApps`/`launchableApps` snapshots from `onCreate`, and the latest
-`FocusData`. **Data written:** only via `expireIfNeeded()` in step 5. **Permissions:** user-enabled
-Accessibility; no window-content retrieval.
+`session.endsAt`, `homeApps`/`launchableApps` (refreshed on package broadcasts), the latest
+`FocusData`, and the tracked `foregroundPackage`. **Data written:** only via `expireIfNeeded()`.
+**Permissions:** user-enabled Accessibility; no window-content retrieval.
 
 ---
 
@@ -410,8 +418,9 @@ owner, and clears `root`/`owner`/`isShowing`.
      Toast per `TagAction` (see [ARCHITECTURE.md §3.5](ARCHITECTURE.md#35-developer--test-mode)).
 3. The NFC adapter is never touched. Blocking, expiry timers and the pause overlay work exactly
    as for a physical session. The origin is shown in Focus `SessionCard` and Setup.
-4. Turning Developer/Test Mode off writes `developer_mode=false` and hides the card. A previously
-   stored simulated `tag_uid` is **not** cleared.
+4. Turning Developer/Test Mode off writes `developer_mode=false`, hides the card, removes a
+   simulated `tag_uid` (`SIMULATED-TEST-TAG`) and ends an active simulated session. A real tag
+   and a physical session are untouched. Startup/boot reconcile the same state.
 5. Focus `issues` copy changes when `developerMode` is on (no hardware / no tag messages point to
    Setup).
 

@@ -12,10 +12,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         val store = (application as TapFocusApp).store
         setContent { FocusApp(store) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (application as TapFocusApp).mainUiVisible = true
+    }
+
+    override fun onPause() {
+        (application as TapFocusApp).mainUiVisible = false
+        super.onPause()
     }
 }

@@ -1,103 +1,109 @@
-# Graph Report - 00a581588fd124d7566f7a34  (2026-12-19)
+# Graph Report - 00a581588fd124d7566f7a34  (2026-12-20)
 
 ## Corpus Check
-- cluster-only mode — file stats not available
+- 26 files · ~56,306 words
+- Verdict: corpus is large enough that graph structure adds value.
+- Unclassified: 26 file(s) not represented in the graph (top: .ttf 10, .xml 9, (none) 2)
+- WARNING: 26 of 68 files seen (38%) have no supported extractor and are missing from this graph entirely. It may look complete while representing only part of the codebase.
 
 ## Summary
-- 375 nodes · 1088 edges · 19 communities (6 shown, 13 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 7 edges (avg confidence: 0.85)
+- 455 nodes · 1315 edges · 18 communities (7 shown, 11 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 11 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8a32fe71`
+- Built from commit: `c9d3e672`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- Community 0
-- Community 1
-- Community 2
-- Community 3
-- Community 4
-- Community 5
-- Community 6
-- Community 7
-- Community 9
-- Community 13
-- Community 14
+- FocusAccessibilityService.kt
+- FocusScreen
+- FocusStore
+- Session
+- BlockOverlay.kt
+- SystemAccess.kt
+- NfcScanActivity
+- FocusApp.kt
+- Theme.kt
+- MainActivity.kt
 
 ## God Nodes (most connected - your core abstractions)
-1. `FocusStore` - 26 edges
-2. `FocusScreen()` - 23 edges
-3. `SetupScreen()` - 23 edges
-4. `NfcScanActivity` - 20 edges
-5. `PosterHeading()` - 18 edges
-6. `FocusData` - 17 edges
-7. `Session` - 17 edges
-8. `BrandMark()` - 16 edges
-9. `FocusAccessibilityService` - 15 edges
-10. `FlatCard()` - 15 edges
+1. `FocusStore` - 32 edges
+2. `Session` - 28 edges
+3. `SetupScreen()` - 25 edges
+4. `FocusScreen()` - 23 edges
+5. `AuditLogicTest` - 21 edges
+6. `toggleSession()` - 20 edges
+7. `FocusData` - 19 edges
+8. `NfcScanActivity` - 19 edges
+9. `PosterHeading()` - 18 edges
+10. `FocusAccessibilityService` - 18 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `FocusAccessibilityService` --calls--> `FocusData`  [EXTRACTED]
-  app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt → app/src/main/java/com/tapfocus/app/data/FocusStore.kt
-- `FocusAccessibilityService` --references--> `BlockOverlayHost`  [EXTRACTED]
-  app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt → app/src/main/java/com/tapfocus/app/service/BlockOverlay.kt
-- `TapFocusApp` --references--> `FocusStore`  [EXTRACTED]
-  app/src/main/java/com/tapfocus/app/TapFocusApp.kt → app/src/main/java/com/tapfocus/app/data/FocusStore.kt
+- `BlockScreen()` --calls--> `BrandMark()`  [INFERRED]
+  app/src/main/java/com/tapfocus/app/ui/BlockScreen.kt → app/src/main/java/com/tapfocus/app/ui/Components.kt
+- `BlockScreen()` --calls--> `HeadingPart`  [INFERRED]
+  app/src/main/java/com/tapfocus/app/ui/BlockScreen.kt → app/src/main/java/com/tapfocus/app/ui/Components.kt
+- `BlockScreen()` --calls--> `PosterHeading()`  [INFERRED]
+  app/src/main/java/com/tapfocus/app/ui/BlockScreen.kt → app/src/main/java/com/tapfocus/app/ui/Components.kt
+- `resolveDarkTheme()` --references--> `ThemeMode`  [EXTRACTED]
+  app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt → app/src/main/java/com/tapfocus/app/data/FocusStore.kt
 - `FocusData` --references--> `Session`  [EXTRACTED]
-  app/src/main/java/com/tapfocus/app/data/FocusStore.kt → app/src/main/java/com/tapfocus/app/data/SessionLogic.kt
-- `FocusData` --references--> `SessionOrigin`  [EXTRACTED]
   app/src/main/java/com/tapfocus/app/data/FocusStore.kt → app/src/main/java/com/tapfocus/app/data/SessionLogic.kt
 
 ## Import Cycles
 - None detected.
 
-## Communities (19 total, 13 thin omitted)
+## Communities (18 total, 11 thin omitted)
 
-### Community 0 - "Community 0"
-Cohesion: 0.07
+### Community 0 - "FocusAccessibilityService.kt"
+Cohesion: 0.06
 Nodes (10): BootReceiver, FocusAccessibilityService, TapFocusApp, AppRow(), AppEntry, appIdentity(), homePackages(), launchablePackages() (+2 more)
 
-### Community 1 - "Community 1"
-Cohesion: 0.12
-Nodes (32): FocusData, formatUid(), BlockScreen(), BrandMark(), FlatCard(), HeadingPart, IndexLabel(), IndexNumber() (+24 more)
+### Community 1 - "FocusScreen"
+Cohesion: 0.11
+Nodes (35): FocusData, formatRemaining(), formatUid(), BrandMark(), FlatCard(), HeadingPart, IndexLabel(), IndexNumber() (+27 more)
 
-### Community 2 - "Community 2"
-Cohesion: 0.08
-Nodes (5): FocusStore, Keys, FocusApp(), MainShell(), PosterBottomBar()
+### Community 2 - "FocusStore"
+Cohesion: 0.07
+Nodes (9): FocusStore, Keys, StoreRead, Failed, Ok, ThemeMode, DARK, LIGHT (+1 more)
 
-### Community 3 - "Community 3"
-Cohesion: 0.13
-Nodes (16): formatRemaining(), normalizeUid(), Session, SessionOrigin, NONE, PHYSICAL, SIMULATED, TagAction (+8 more)
+### Community 3 - "Session"
+Cohesion: 0.07
+Nodes (30): DeveloperModeReconcile, expiryDelayMs(), formatTagUid(), isValidTagUid(), normalizeUid(), reconcileDeveloperMode(), Session, SessionOrigin (+22 more)
 
-### Community 4 - "Community 4"
-Cohesion: 0.12
-Nodes (3): BlockOverlayHost, FrameLayout, OverlayOwner
+### Community 4 - "BlockOverlay.kt"
+Cohesion: 0.11
+Nodes (4): BlockOverlayHost, FrameLayout, OverlayOwner, BlockScreen()
 
-### Community 6 - "Community 6"
-Cohesion: 0.13
-Nodes (7): isAccessibilityEnabled(), openAccessibilitySettings(), openNfcSettings(), readSystemAccess(), rememberSystemAccess(), requestBatteryExemption(), SystemAccess
+### Community 6 - "SystemAccess.kt"
+Cohesion: 0.10
+Nodes (8): accessibilityComponentMatches(), isAccessibilityListed(), isAccessibilityEnabled(), openAccessibilitySettings(), openNfcSettings(), readSystemAccess(), rememberSystemAccess(), requestBatteryExemption()
+
+### Community 12 - "Theme.kt"
+Cohesion: 0.09
+Nodes (7): FocusApp(), MainShell(), PosterBottomBar(), rememberSessionActive(), ApplySystemBars(), resolveDarkTheme(), TapFocusTheme()
 
 ## Knowledge Gaps
-- **8 isolated node(s):** `NONE`, `PHYSICAL`, `SIMULATED`, `Ended`, `Ignored` (+3 more)
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 99 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **13 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **17 isolated node(s):** `SYSTEM`, `LIGHT`, `DARK`, `NONE`, `PHYSICAL` (+12 more)
+  These have ≤1 connection - possible missing edges. (Counts symbols only; 118 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `FocusData` connect `Community 1` to `Community 0`, `Community 2`, `Community 3`, `Community 5`, `Community 9`, `Community 11`?**
-  _High betweenness centrality (0.101) - this node is a cross-community bridge._
-- **What connects `NONE`, `PHYSICAL`, `SIMULATED` to the rest of the system?**
-  _8 weakly-connected nodes found - possible missing edges._
-- **Should `Community 0` be split into smaller, more focused modules?**
-  _Cohesion score 0.06862745098039216 - nodes in this community are weakly interconnected._
-- **Why does `FocusStore` connect `Community 2` to `Community 0`, `Community 1`, `Community 3`, `Community 5`, `Community 9`, `Community 11`?**
-  _High betweenness centrality (0.095) - this node is a cross-community bridge._
-- **Should `Community 1` be split into smaller, more focused modules?**
-  _Cohesion score 0.12025901942645699 - nodes in this community are weakly interconnected._
-- **Why does `NfcScanActivity` connect `Community 7` to `Community 1`, `Community 5`, `Community 8`?**
-  _High betweenness centrality (0.071) - this node is a cross-community bridge._
-- **Should `Community 2` be split into smaller, more focused modules?**
-  _Cohesion score 0.0784313725490196 - nodes in this community are weakly interconnected._
+- **Why does `Session` connect `Session` to `FocusAccessibilityService.kt`, `FocusScreen`, `FocusApp.kt`, `Theme.kt`?**
+  _High betweenness centrality (0.117) - this node is a cross-community bridge._
+- **What connects `SYSTEM`, `LIGHT`, `DARK` to the rest of the system?**
+  _17 weakly-connected nodes found - possible missing edges._
+- **Should `FocusAccessibilityService.kt` be split into smaller, more focused modules?**
+  _Cohesion score 0.06312098188194039 - nodes in this community are weakly interconnected._
+- **Why does `FocusStore` connect `FocusStore` to `FocusAccessibilityService.kt`, `FocusScreen`, `Session`, `SetupScreen.kt`, `FocusApp.kt`, `AppsScreen.kt`, `Theme.kt`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **Should `FocusScreen` be split into smaller, more focused modules?**
+  _Cohesion score 0.10839598997493734 - nodes in this community are weakly interconnected._
+- **Why does `FocusData` connect `FocusScreen` to `FocusAccessibilityService.kt`, `FocusStore`, `Session`, `SetupScreen.kt`, `FocusApp.kt`, `AppsScreen.kt`, `Theme.kt`?**
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
+- **Should `FocusStore` be split into smaller, more focused modules?**
+  _Cohesion score 0.06504065040650407 - nodes in this community are weakly interconnected._

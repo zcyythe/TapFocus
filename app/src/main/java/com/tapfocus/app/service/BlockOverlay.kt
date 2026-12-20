@@ -3,6 +3,7 @@ package com.tapfocus.app.service
 import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.os.Build
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -43,7 +44,7 @@ class BlockOverlayHost(
             setViewTreeSavedStateRegistryOwner(overlayOwner)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindowOrReleasedFromPool)
             setContent {
-                TapFocusTheme {
+                TapFocusTheme(darkTheme = true) {
                     BlockScreen(
                         appLabel = appLabel,
                         appIcon = appIcon,
@@ -89,27 +90,48 @@ class BlockOverlayHost(
 
         return try {
             windowManager.addView(container, params)
+        } catch (error: Exception) {
+            Log.e(TAG, "Block overlay addView failed", error)
+            overlayOwner.destroy()
+            runCatching { container.removeAllViews() }
+            return false
+        }.let {
+            // The window is attached now. Record it before any further call so a later failure
+            // always goes through hide() and cannot leak the view or the lifecycle owner.
             root = container
             owner = overlayOwner
             isShowing = true
-            overlayOwner.resume()
-            container.requestFocus()
-            true
-        } catch (error: Exception) {
-            overlayOwner.destroy()
-            runCatching { container.removeAllViews() }
-            false
+            try {
+                overlayOwner.resume()
+                container.requestFocus()
+                true
+            } catch (error: Exception) {
+                Log.e(TAG, "Block overlay setup failed", error)
+                hide()
+                false
+            }
         }
     }
 
     fun hide() {
-        val view = root ?: return
+        val view = root
         root = null
         isShowing = false
-        runCatching { windowManager.removeViewImmediate(view) }
-        runCatching { (view as? FrameLayout)?.removeAllViews() }
-        owner?.destroy()
+        val oldOwner = owner
         owner = null
+        if (view != null) {
+            try {
+                windowManager.removeViewImmediate(view)
+            } catch (error: Exception) {
+                Log.e(TAG, "Block overlay removal failed", error)
+            }
+            runCatching { (view as? FrameLayout)?.removeAllViews() }
+        }
+        oldOwner?.destroy()
+    }
+
+    private companion object {
+        const val TAG = "TapFocus"
     }
 }
 

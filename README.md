@@ -12,7 +12,7 @@ This is an original implementation. The ScreenZen study documents in this reposi
 ## What is implemented
 
 - First-run welcome screen and a setup checklist.
-- Native Kotlin + Jetpack Compose UI with an editorial cream, ink, and forest-green theme.
+- Native Kotlin + Jetpack Compose UI with the TapFocus logo theme: black, warm white and lime, with light and dark modes (Setup → Appearance).
 - Installed-app picker with app icons, search, and multi-select persistence.
 - NFC tag registration by UID, and NFC tap handling while the app is in the background.
 - Developer/Test Mode in Setup: register a placeholder test tag, see active/inactive status and the session source, and simulate a tag tap without NFC hardware.

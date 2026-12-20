@@ -6,88 +6,88 @@
     "semantic_hash": "1ee876226fd75308cc1074a1b5c86f47"
   },
   "app/src/main/java/com/tapfocus/app/TapFocusApp.kt": {
-    "mtime": 1797335041.0,
-    "seen": 1797673039.1519666,
-    "ast_hash": "328b4ad1568cb029cadd43081b4d9d82",
-    "semantic_hash": "328b4ad1568cb029cadd43081b4d9d82"
+    "mtime": 1797680869.0,
+    "seen": 1797759548.1390822,
+    "ast_hash": "1823cf83cc8dd5358ea83db786aea1db",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/data/FocusStore.kt": {
-    "mtime": 1797341649.0,
-    "seen": 1797673039.1519692,
-    "ast_hash": "acb5cc9a48082c0b764e50e026100f8d",
-    "semantic_hash": "acb5cc9a48082c0b764e50e026100f8d"
+    "mtime": 1797758775.4034085,
+    "seen": 1797759548.1390872,
+    "ast_hash": "1804384f06751b55502ee63a333a2314",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/data/SessionLogic.kt": {
-    "mtime": 1797341646.0,
-    "seen": 1797673039.1519713,
-    "ast_hash": "1150358e6b56ec1576ac5a9065be4b0d",
-    "semantic_hash": "1150358e6b56ec1576ac5a9065be4b0d"
+    "mtime": 1797680867.0,
+    "seen": 1797759548.1390898,
+    "ast_hash": "9bf628eafbd2a2dd73ff8791b0035dfa",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/nfc/NfcScanActivity.kt": {
-    "mtime": 1797524145.0,
-    "seen": 1797673039.1519728,
-    "ast_hash": "bcca683ca358805afaa41dc224567dc1",
-    "semantic_hash": "bcca683ca358805afaa41dc224567dc1"
+    "mtime": 1797758778.932695,
+    "seen": 1797759548.139092,
+    "ast_hash": "9bf42c84548612b27d0f931bb5fc2b47",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/receiver/BootReceiver.kt": {
-    "mtime": 1797339536.0,
-    "seen": 1797673039.1519744,
-    "ast_hash": "21ba470de40bc572cac2fd183d75fc1e",
-    "semantic_hash": "21ba470de40bc572cac2fd183d75fc1e"
+    "mtime": 1797680871.0,
+    "seen": 1797759548.1390944,
+    "ast_hash": "adf8679b10377cbf247ba1038e2bbafc",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/service/BlockOverlay.kt": {
-    "mtime": 1797338020.0,
-    "seen": 1797673039.1519759,
-    "ast_hash": "4eb4d59344c854498fece87bf1cbf8c5",
-    "semantic_hash": "4eb4d59344c854498fece87bf1cbf8c5"
+    "mtime": 1797758780.0724938,
+    "seen": 1797759548.1390963,
+    "ast_hash": "45892d80d8047b0f994756f0db60e44d",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt": {
-    "mtime": 1797338592.0,
-    "seen": 1797673039.1519773,
-    "ast_hash": "9b7b01800fe283e80069522641513b09",
-    "semantic_hash": "9b7b01800fe283e80069522641513b09"
+    "mtime": 1797681031.0,
+    "seen": 1797759548.1390977,
+    "ast_hash": "c93d7573c60749a6904c2fb795de399e",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/BlockScreen.kt": {
-    "mtime": 1797523998.0,
-    "seen": 1797673039.1519785,
-    "ast_hash": "e84cf111926df969a6fe8ee13f5a9461",
-    "semantic_hash": "e84cf111926df969a6fe8ee13f5a9461"
+    "mtime": 1797759088.7954342,
+    "seen": 1797759548.1391008,
+    "ast_hash": "88b4a18dd03d22ff9d01984581f470eb",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/Components.kt": {
-    "mtime": 1797524912.0,
-    "seen": 1797673039.1519797,
-    "ast_hash": "e9cd140ae656df5f90af44dcbd6523b6",
-    "semantic_hash": "e9cd140ae656df5f90af44dcbd6523b6"
+    "mtime": 1797759083.809503,
+    "seen": 1797759548.139102,
+    "ast_hash": "ec5aa4a63f255c3f30b2d9e924422252",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/FocusApp.kt": {
-    "mtime": 1797523091.0,
-    "seen": 1797673039.151981,
-    "ast_hash": "e3a0942d23c22ba48a006315375cb099",
-    "semantic_hash": "e3a0942d23c22ba48a006315375cb099"
+    "mtime": 1797758776.5359895,
+    "seen": 1797759548.1391034,
+    "ast_hash": "6bd69e05a9a9241dddc9ebe3841d7c59",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/MainActivity.kt": {
-    "mtime": 1797338595.0,
-    "seen": 1797673039.1519828,
-    "ast_hash": "91b01bfeb1294938a93c4d9a1b1b8aa5",
-    "semantic_hash": "91b01bfeb1294938a93c4d9a1b1b8aa5"
+    "mtime": 1797758777.7552245,
+    "seen": 1797759548.1391048,
+    "ast_hash": "5027307953ad0465bb1e5734d361a28b",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/screens/AppsScreen.kt": {
-    "mtime": 1797523615.0,
-    "seen": 1797673039.1519845,
-    "ast_hash": "eacd400a9cf50721bab429e78251cafe",
-    "semantic_hash": "eacd400a9cf50721bab429e78251cafe"
+    "mtime": 1797759085.042231,
+    "seen": 1797759548.1391063,
+    "ast_hash": "40346da4dc2fce61bf8f10edba43876f",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/screens/FocusScreen.kt": {
-    "mtime": 1797524171.0,
-    "seen": 1797673039.151986,
-    "ast_hash": "d7815e5279738e04a1a8bc91a7c2d6f1",
-    "semantic_hash": "d7815e5279738e04a1a8bc91a7c2d6f1"
+    "mtime": 1797759086.2949626,
+    "seen": 1797759548.1391087,
+    "ast_hash": "2205285832c9a4ee256cf4dcfa8a5e0c",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/screens/SetupScreen.kt": {
-    "mtime": 1797523940.0,
-    "seen": 1797673039.1519873,
-    "ast_hash": "6fa4bcd31e79e3d3f4c32292ae752980",
-    "semantic_hash": "6fa4bcd31e79e3d3f4c32292ae752980"
+    "mtime": 1797759227.4425142,
+    "seen": 1797759548.1391106,
+    "ast_hash": "3de7a7d66f7e5025351dfba94f6ef502",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/ui/screens/WelcomeScreen.kt": {
     "mtime": 1797523164.0,
@@ -96,10 +96,10 @@
     "semantic_hash": "b14c54fbcf700f454a1abf7c79b6f80a"
   },
   "app/src/main/java/com/tapfocus/app/ui/theme/Theme.kt": {
-    "mtime": 1797522983.0,
-    "seen": 1797673039.15199,
-    "ast_hash": "763e0d8eb76dbb520bcb3e50ef0ef0a8",
-    "semantic_hash": "763e0d8eb76dbb520bcb3e50ef0ef0a8"
+    "mtime": 1797758774.2462885,
+    "seen": 1797759548.1391158,
+    "ast_hash": "65e689e643db5870918a7fa4e737efc1",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/tapfocus/app/util/AppCatalog.kt": {
     "mtime": 1797338590.0,
@@ -108,10 +108,10 @@
     "semantic_hash": "fddcbff6057853abbeb7203deb834900"
   },
   "app/src/main/java/com/tapfocus/app/util/SystemAccess.kt": {
-    "mtime": 1797335047.0,
-    "seen": 1797673039.1519926,
-    "ast_hash": "d39879f7498e6f81293dfc88b51318f1",
-    "semantic_hash": "d39879f7498e6f81293dfc88b51318f1"
+    "mtime": 1797681034.0,
+    "seen": 1797759548.1391218,
+    "ast_hash": "9555bd68de268e7d1b3416bf203c521c",
+    "semantic_hash": ""
   },
   "app/src/test/java/com/tapfocus/app/SessionLogicTest.kt": {
     "mtime": 1797342015.0,
@@ -138,33 +138,33 @@
     "semantic_hash": "29c0cc3307d78bec7d20cafdf6d9c9e5"
   },
   "AGENTS.md": {
-    "mtime": 1797675384.2931461,
-    "seen": 1797675450.613854,
-    "ast_hash": "bd258ba77e51e3cae00e741fdbecca54",
+    "mtime": 1797759289.5354352,
+    "seen": 1797759548.1391346,
+    "ast_hash": "7f2272c7683e6d02e29d9a87f500982c",
     "semantic_hash": ""
   },
   "ARCHITECTURE.md": {
-    "mtime": 1797675441.0158446,
-    "seen": 1797675450.6138566,
-    "ast_hash": "fd8df586c0a5df4712dc34da37bc1d34",
+    "mtime": 1797759349.3760343,
+    "seen": 1797759548.1391368,
+    "ast_hash": "1217c2e95b1831c09f46a2ecba24590b",
     "semantic_hash": ""
   },
   "CODEBASE_MAP.md": {
-    "mtime": 1797674385.7181792,
-    "seen": 1797675450.613858,
-    "ast_hash": "7e6173a1c9d5965762e4c36e8289a08a",
+    "mtime": 1797759287.296578,
+    "seen": 1797759548.1391387,
+    "ast_hash": "3f5397770f63029923300d84ae2eaa3f",
     "semantic_hash": ""
   },
   "DECISIONS.md": {
-    "mtime": 1797675438.9510243,
-    "seen": 1797675450.6138597,
-    "ast_hash": "1caf933de8566eb765b63caad2276f3c",
+    "mtime": 1797759349.3768506,
+    "seen": 1797759548.1391408,
+    "ast_hash": "89996cd343f1b9be215f9a919afcc2b8",
     "semantic_hash": ""
   },
   "FLOWS.md": {
-    "mtime": 1797675442.919252,
-    "seen": 1797675450.613861,
-    "ast_hash": "8c64554e7fd80aeabd69422dd2069307",
+    "mtime": 1797682123.0,
+    "seen": 1797759548.1391428,
+    "ast_hash": "87940f3ff19c01fb0bfb278642e264c4",
     "semantic_hash": ""
   },
   "GOOGLE_PLAY_READINESS.md": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "KNOWN_ISSUES.md": {
-    "mtime": 1797675444.7102745,
-    "seen": 1797675450.613864,
-    "ast_hash": "ff7964d8632f3ce1bd155f41e39a5d0b",
+    "mtime": 1797759349.3774714,
+    "seen": 1797759548.1391468,
+    "ast_hash": "64bfbec49e893866344109118d67b8e2",
     "semantic_hash": ""
   },
   "PRIVACY_POLICY.md": {
@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797357699.0,
-    "seen": 1797675450.6138752,
-    "ast_hash": "3e574b6cb1a7f449471a29955c9e8279",
+    "mtime": 1797759491.9604785,
+    "seen": 1797759548.1391506,
+    "ast_hash": "41c754983c3526fe63ceace8a65e3911",
     "semantic_hash": ""
   },
   "screenzen_blocking_engine.md": {
@@ -231,6 +231,24 @@
     "mtime": 1797330666.0,
     "seen": 1797675450.6138859,
     "ast_hash": "fc11bd681b7335212f0f76da96de952e",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/tapfocus/app/service/OverlayPolicy.kt": {
+    "mtime": 1797680729.0,
+    "seen": 1797759548.1390991,
+    "ast_hash": "561f21e9311f7dac62ccc1e6bc502218",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/tapfocus/app/util/AccessibilityRules.kt": {
+    "mtime": 1797680730.0,
+    "seen": 1797759548.1391182,
+    "ast_hash": "558d9ea86a4bd24ced3680459f6d583a",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/tapfocus/app/AuditLogicTest.kt": {
+    "mtime": 1797759228.755873,
+    "seen": 1797759548.139124,
+    "ast_hash": "aed16efb3c9bedc43c8060d0f163426e",
     "semantic_hash": ""
   }
 }

@@ -3,10 +3,11 @@
 This file separates what is **known from source**, what is **unverified**, and what is
 **missing or inconsistent**. Do not present unverified items as tested.
 
-**Verification state of this documentation pass:** source read only. Graphify extract/cluster
-ran successfully. The app was **not** built, unit-tested, or run on a device/emulator during this
-pass. Earlier sessions built and unit-tested the app and viewed some screens on an API 28
-emulator, but that does not verify NFC, Accessibility blocking, reboot or permission flows.
+**Verification state of the audit pass (2026-12-19):** the audit fixes were checked with the
+JVM unit tests (standalone `kotlinc` run: 25 tests OK) and Gradle (`testDebugUnitTest`,
+`lintDebug`, `assembleDebug`) where the environment allowed. The exact Gradle result is recorded
+at the end of this file. No physical NFC tag, Accessibility overlay, reboot or OEM device flow was
+executed. Treat every item in §1 as unverified.
 
 ---
 
@@ -15,9 +16,9 @@ emulator, but that does not verify NFC, Accessibility blocking, reboot or permis
 These paths exist and were traced in source, but need a real device and are not covered by any
 automated test:
 
-1. **Physical NFC dispatch** (`TECH_DISCOVERED`, reader mode, `EXTRA_ID`/`EXTRA_TAG` fallback) —
-   [NfcScanActivity.kt](app/src/main/java/com/tapfocus/app/nfc/NfcScanActivity.kt#L72).
-   Only the JVM state machine is unit-tested; the Android NFC integration is not.
+1. **Physical NFC dispatch** (`TECH_DISCOVERED`, reader mode, `EXTRA_ID`/`EXTRA_TAG` check) —
+   [NfcScanActivity.kt](app/src/main/java/com/tapfocus/app/nfc/NfcScanActivity.kt).
+   Only the pure UID formatting/validation is unit-tested; the Android NFC integration is not.
 2. **NFC tap while the pause overlay is showing** — README flags this as an untested edge case;
    Android may or may not deliver the tag intent to `NfcScanActivity` while an accessibility
    overlay is focused. Fallback: "End session" in Focus
@@ -31,129 +32,89 @@ automated test:
    `TYPE_ACCESSIBILITY_OVERLAY` window with a custom `LifecycleOwner`/`SavedStateRegistryOwner`.
    This is a non-standard Compose host; runtime behaviour (recomposition, process pressure,
    `removeViewImmediate` timing) is unverified.
-6. **Timer expiry while the app is not running** — relies on the Accessibility service's
-   `delay` (`scheduleExpiry`) or the next `expireIfNeeded()` trigger (app start, boot, Focus
-   countdown). If the process is dead, there is no exact alarm; the stored session can remain
-   "active" until one of those runs. No blocking happens while the process is dead.
-   ([FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt#L61),
-   [FocusStore.kt](app/src/main/java/com/tapfocus/app/data/FocusStore.kt#L146)).
-7. **Reboot:** `BootReceiver` clears only expired timed sessions
-   ([BootReceiver.kt](app/src/main/java/com/tapfocus/app/receiver/BootReceiver.kt#L13)). Whether
+6. **Foreground tracking and overlay activation at session start** — the service remembers the
+   last non-TapFocus window package and re-checks the overlay whenever session data changes
+   ([FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt)).
+   Whether the remembered package is fresh on every OEM after a transparent NFC activity
+   finishes, and whether `MainActivity.onPause` always runs before the next window event, is
+   unverified on a device.
+7. **Timer expiry while the app is not running** — relies on the Accessibility service's
+   `delay` loop (`scheduleExpiry`) or the next `expireIfNeeded()` trigger (app start, boot,
+   Focus countdown, next window event). Delayed coroutines can resume late after deep sleep;
+   expiry is always re-checked against the wall clock, so blocking stops at the first window
+   event after `ends_at` even if the delayed task is late. No exact alarm is used.
+   ([FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt),
+   [FocusStore.kt](app/src/main/java/com/tapfocus/app/data/FocusStore.kt)).
+8. **Reboot:** `BootReceiver` clears only expired timed sessions and reconciles Developer Mode
+   ([BootReceiver.kt](app/src/main/java/com/tapfocus/app/receiver/BootReceiver.kt)). Whether
    the system rebinds the Accessibility service promptly after boot and whether blocking resumes
    before the user opens the app is OEM-dependent and unverified.
-8. **Permission revocation/recovery and force stop** — code handles service teardown
+9. **Permission revocation/recovery and force stop** — code handles service teardown
    (`onUnbind`/`onDestroy`) and re-reads access on `ON_RESUME`, but the full cycle is unverified.
-9. **Restricted settings on Android 13+ sideloads** — Setup copy mentions "App info → ⋮ → Allow
-   restricted settings"; platform behaviour is unverified.
-10. **Battery exemption / OEM battery savers** — the request intent can fail silently
+10. **Restricted settings on Android 13+ sideloads** — Setup copy mentions "App info → ⋮ → Allow
+    restricted settings"; platform behaviour is unverified.
+11. **Battery exemption / OEM battery savers** — the request intent can fail silently
     (`runCatching` in `requestBatteryExemption`), and blocking reliability under battery savers
     is unverified.
-11. **Simulated sessions on a real device** — the state machine path is unit-tested; the actual
+12. **Simulated sessions on a real device** — the state machine path is unit-tested; the actual
     UI flow and overlay blocking with `SessionOrigin.SIMULATED` are unverified here.
+13. **Package-list refresh broadcast** — the service re-reads home and launchable packages when
+    the system sends package added/removed/replaced/changed. Broadcast timing and whether every
+    launcher change sends one of these are unverified on device.
 
 ---
 
-## 2. Implementation gaps and edge cases (from source)
+## 2. Audit findings: status after the fix pass
 
-### 2.1 Overlay start is event-driven, not state-driven
+### Fixed (confirmed bugs / security / evidenced risks)
 
-`onDataChanged` only schedules expiry; it does not show the overlay when a session becomes
-active while a blocked app is already in the foreground
-([FocusAccessibilityService.kt](app/src/main/java/com/tapfocus/app/service/FocusAccessibilityService.kt#L46)).
-The overlay appears only when a subsequent `TYPE_WINDOW_STATE_CHANGED` for a blocked package
-arrives. Starting a session from the Setup screen while the blocked app is underneath may or may
-not produce a new event for that app when `NfcScanActivity` finishes; unverified.
+| # | Finding | Fix | Where |
+|---|---|---|---|
+| 1 | Blocked app already foreground at session start could stay accessible until the next window event | Service now tracks the last foreground package and re-evaluates the overlay on every session data change; does not cover TapFocus's own main UI | `FocusAccessibilityService.kt`, `service/OverlayPolicy.kt`, `MainActivity.kt`, `TapFocusApp.kt` |
+| 2 | Simulated tag left registered after Developer/Test Mode off; hidden controls | Turning the mode off removes `tag_uid` when it is `SIMULATED-TEST-TAG` and ends an active simulated session; startup reconcile cleans old data | `FocusStore.kt`, `SessionLogic.kt`, `TapFocusApp.kt`, `BootReceiver.kt` |
+| 3 | Exported `NfcScanActivity` accepted forged extras and external configure launches | Tag mode requires action `TECH_DISCOVERED`, a real `EXTRA_TAG`, matching `EXTRA_ID` when present, and valid bytes; configure mode requires a per-process token only TapFocus can supply | `NfcScanActivity.kt`, `TapFocusApp.kt` |
+| 4 | DataStore flow terminated on error; non-IO crash | Corruption handler resets corrupt file; read failures log, emit safe defaults, and retry instead of ending the flow | `FocusStore.kt` |
+| 5 | Uncaught coroutine failures in app scope, service scope, boot receiver | `CoroutineExceptionHandler` + logging; boot cleanup catches errors and still finishes `goAsync` | `TapFocusApp.kt`, `FocusAccessibilityService.kt`, `BootReceiver.kt` |
+| 6 | Setup/Apps `active` state stayed stale after timed expiry | Shared `rememberSessionActive` wakes once at expiry; `AppsScreen` receives `active` | `FocusApp.kt`, `AppsScreen.kt` |
+| 7 | Wrong tag inside debounce was reported as `Ignored` | Tag checks run before debounce; matching tag still debounced | `SessionLogic.kt` |
+| 8 | Manual `endSession` kept `last_scan_at` and suppressed next tap | `endSession` resets `last_scan_at = 0` | `FocusStore.kt` |
+| 10 | Cached service data could leave an obsolete overlay | Overlay re-evaluated on every data emission; inactive session hides overlay | `FocusAccessibilityService.kt`, `OverlayPolicy.kt` |
+| 11 | Home/launcher package snapshots never refreshed; app list loaded once | Service refreshes package sets on package broadcasts; Apps screen reloads on `ON_RESUME` | `FocusAccessibilityService.kt`, `AppsScreen.kt` |
+| 12 | Overlay attach could leak a window if setup threw after `addView`; removal errors | State is stored right after `addView`; later failures call `hide()`; `hide()` logs removal errors and always destroys the owner | `BlockOverlay.kt` |
+| 13 | Blank UID accepted by `setTag`; empty NFC bytes formatted as `""` | `isValidTagUid`, `formatTagUid` (null on empty), `SetTagResult.InvalidUid` | `SessionLogic.kt`, `FocusStore.kt`, `NfcScanActivity.kt`, `SetupScreen.kt` |
+| 14 | Delayed expiry task could wake late after deep sleep | `scheduleExpiry` re-checks the wall clock in a loop; expiry decision stays wall-clock based; no exact alarm | `FocusAccessibilityService.kt`, `SessionLogic.kt` |
+| 16 | Accessibility detection relied on one settings format | `AccessibilityManager` enabled list is checked first, then the settings string with full/short form parsing | `SystemAccess.kt`, `util/AccessibilityRules.kt` |
 
-### 2.2 Event flow can lag behind DataStore writes
+### Preserved design decisions / remaining risks
 
-`onAccessibilityEvent` uses a cached `data` copy updated asynchronously from `FocusStore.data`.
-Right after starting/ending a session, events may be evaluated against older state. In practice
-the debounce and the next window event usually cover this, but it is a race.
-
-### 2.3 `homeApps` / `launchableApps` are snapshots
-
-`FocusAccessibilityService.onCreate` computes these once. Installing, disabling or changing the
-default launcher while the service process is alive will not update them until the service is
-recreated. A newly installed app that is selected later can still be blocked via package name
-(the blocked check does not depend on `launchableApps`), but a newly installed launcher would
-not be treated as Home until restart.
-
-### 2.4 Overlay failure is only logged
-
-If `WindowManager.addView` throws, `BlockOverlayHost.show` returns `false` and the service logs
-`"Block overlay failed to show for <pkg>"`. There is no user-visible error, retry, or fallback
-(such as going Home).
-
-### 2.5 Simulated tag can remain registered with Developer Mode off
-
-Turning Developer/Test Mode off hides the simulate controls but does not clear
-`tag_uid = SIMULATED-TEST-TAG`. In that state:
-- no physical tag can match the configured UID, so no session can be started;
-- the Focus tag card still counts the tag as "Linked"/"Simulated";
-- Setup core readiness (`tagUid != null`) counts the tag step as ready (though the NFC step still
-  requires an NFC adapter that is enabled);
-- the user must re-enable Developer/Test Mode or register a real tag (if NFC is available).
-This is a UX trap but not a crash.
-
-### 2.6 Manual end keeps debounce timestamp
-
-`endSession()` calls `clearSession` only and does not reset `last_scan_at`
-([FocusStore.kt](app/src/main/java/com/tapfocus/app/data/FocusStore.kt#L140)). A tag tap within
-2 seconds of the last successful tag scan is ignored even after a manual end. `setTag` does
-reset `last_scan_at = 0`.
-
-### 2.7 Session origin `NONE` can persist for an active session
-
-`SessionCard` treats `SessionOrigin.NONE` as "no origin note". `toggleByTag` always writes
-`PHYSICAL` or `SIMULATED`, so `NONE` with an active session only occurs if the data was created
-by an older build or corrupted. Similarly, `FocusData.session.tagUid` is the currently
-registered tag, not a per-session value.
-
-### 2.8 Setup/Focus "active" values are not ticked
-
-- `MainShell` computes `active = data.session.isActiveAt(System.currentTimeMillis())` during
-  composition. It is only refreshed on recomposition (DataStore changes, access refresh, nav).
-- `AppsScreen` computes `active` the same way inside its composition.
-- `SetupScreen` receives this `active` value for hiding the tag action while a session is
-  active. If a timed session expires while the user is staring at Setup/Apps with no other state
-  change, the active-specific copy can stay stale until something triggers recomposition.
-  `FocusScreen` is the only screen with its own 500 ms tick loop.
-
-### 2.9 `NfcScanActivity` tag mode finishes silently if no UID
-
-In tag mode, if `uidFromIntent(intent)` returns `null` (no `EXTRA_ID` and no `EXTRA_TAG`), the
-activity calls `finish()` with no toast
-([NfcScanActivity.kt](app/src/main/java/com/tapfocus/app/nfc/NfcScanActivity.kt#L79)).
-
-### 2.10 Configure screen with NFC unavailable or off
-
-Reader mode is never enabled; the screen shows the explanation and stays open until Cancel.
-`SetupItem` disables the action when NFC hardware is absent, but the exposed Activity could
-still be opened via an intent with `mode=configure` by another app (see §4).
-
-### 2.11 Accessibility detection is heuristic
-
-`isAccessibilityEnabled` requires both `ACCESSIBILITY_ENABLED == 1` and the component string in
-`ENABLED_ACCESSIBILITY_SERVICES`. Some OEMs format the setting differently; the check would then
-report disabled even when the service runs. Unverified on non-stock Android.
-
-### 2.12 `FocusStore.data` read error fallback
-
-Only `IOException` is mapped to `emptyPreferences()`; any other exception from DataStore
-propagates and can cancel the flow collection.
-
-### 2.13 Uncaught coroutine failures
-
-`TapFocusApp`'s `appScope` and `FocusAccessibilityService`'s `scope` have no `CoroutineExceptionHandler`.
-Exceptions from `expireIfNeeded()` or DataStore edits would crash the app process under default
-Android behaviour. No code path is known to throw in normal use.
-
-### 2.14 `saveState`/`restoreState` mismatch between tabs and in-screen navigation
-
-Bottom tabs use `popUpTo(startDestination) { saveState = true }` + `restoreState = true`; the
-in-screen "CHOOSE"/"OPEN SETUP" navigations use plain `navigate(route) { launchSingleTop = true }`.
-Both work, but the back stack can differ depending on entry path (e.g. back from Apps opened via
-Setup returns to Setup, while Apps opened via the tab returns to Focus).
+- **Finding 9 — expired session tap starts a new session:** kept. Covered by
+  `expiredSessionIsReplacedByNewTap` and `sessionExpiresAtExactEndTimeAndTapStartsNewOne`.
+  See DECISIONS.md.
+- **NFC tag-mode spoofing cannot be fully excluded:** Android has no public API that proves an
+  intent came from the NFC service. A malicious app that crafts a `Parcelable Tag` plus the
+  `TECH_DISCOVERED` action could still request a toggle. Impact is limited to starting or
+  ending a focus session; it cannot read data or register a tag. See §4.
+- **DataStore read failure shows defaults:** on a failed read the flow emits `FocusData()`
+  defaults (including `onboarded = false`), logs the error and retries every 2 s until a read
+  succeeds. A persistent failure therefore shows the Welcome screen / idle state rather than
+  stale data. Write failures (for example from UI button coroutines) are not caught per call.
+- **Overlay failure is only logged:** if `WindowManager.addView` throws, `BlockOverlayHost.show`
+  returns `false` and the service logs `"Block overlay failed to show for <pkg>"`. There is no
+  user-visible error, retry, or Home fallback.
+- **Package snapshots can still lag briefly:** refresh depends on system package broadcasts.
+  A newly installed launcher is treated as Home from the next refresh; a blocked package is
+  still matched by package name directly.
+- **Foreground tracking is event-based:** if no window-state event has arrived yet
+  (`foregroundPackage == null`), the service waits for the next event. A stale remembered
+  package can only cause an overlay when a session becomes active; the service never covers
+  TapFocus's own main UI (`mainUiVisible`) or its own package.
+- **UI mutation coroutine errors:** `rememberCoroutineScope` launches in screens are still
+  uncaught; a DataStore write failure there would follow Compose's default behaviour. Normal
+  writes were not changed.
+- **Accessibility detection remains a heuristic:** two sources reduce false negatives, but OEM
+  formatting differences cannot be ruled out.
+- **`saveState`/`restoreState` mismatch between tabs and in-screen navigation** (unchanged).
+- **Session origin `NONE` with an active session** only from old/corrupt data (unchanged).
 
 ---
 
@@ -162,28 +123,34 @@ Setup returns to Setup, while Apps opened via the tab returns to Focus).
 - [`Components.kt`](app/src/main/java/com/tapfocus/app/ui/Components.kt) defines `SectionLabel` (line 89),
   `IndexTile` (line 266) and `IndexNumber` (line 324); a search across `app/src` finds only the
   definitions — no call sites. They are reachable only as Compose previews/tests if added later.
-- `FocusAccessibilityService.onInterrupt()` (line 125) is an empty override (`= Unit`).
-- `NfcScanActivity.tagFromIntent` (line 303) is only a fallback when `EXTRA_ID` is missing.
-- `SessionOrigin.NONE` is not produced by any current start path (see §2.7).
+- `FocusAccessibilityService.onInterrupt()` is an empty override (`= Unit`).
+- `NfcScanActivity.tagFromIntent` is only used inside `uidFromIntent`.
+- `SessionOrigin.NONE` is not produced by any current start path.
 - `BlockScreen` is reachable only through `BlockOverlayHost`; there is no in-app preview route.
 - `Theme.kt` exports `Ice` (unused token) alongside the palette tokens used by screens.
 - `PosterBottomBar`/`MainShell` are private to `FocusApp.kt`; no external entry points.
 
 ---
 
-## 4. Security / robustness observations (not necessarily bugs)
+## 4. Security / robustness observations
 
-- `NfcScanActivity` is `exported="true"` (required for system NFC dispatch). Configure mode is
-  selected by an ordinary string extra (`mode=configure`), so any app on the device can start
-  the scan UI. It cannot register a tag without a physical tag scan, so impact is low (UI
-  spoofing/overlay phishing only).
-- `FocusAccessibilityService` is `exported="true"` with `BIND_ACCESSIBILITY_SERVICE`, which is
-  the standard requirement; only the system holds that permission.
-- The registered UID is compared as a plain string; UIDs are cloneable. README explicitly says
-  TapFocus is not a security lock.
-- `tag_uid` display is masked to "Simulated test tag" only for the placeholder; real UIDs are
-  shown in the UI with spaces.
-- `allowBackup="false"` keeps the DataStore out of Android backup.
+- **`NfcScanActivity` tag mode:** requires `Intent.ACTION_TECH_DISCOVERED`, a `Tag` in
+  `EXTRA_TAG`, a non-empty ID, and (if present) `EXTRA_ID` equal to the tag ID. Validation is
+  in `uidFromIntent`. A crafted `Parcelable Tag` is still accepted because Android exposes no
+  caller-identity API for NFC dispatch that is reliable across OEMs.
+- **`NfcScanActivity` configure mode:** requires a random per-process token (`EXTRA_TOKEN`)
+  created by `TapFocusApp.configureToken`. Other apps cannot open the scan UI or replay a
+  configure intent. The token dies with the process.
+- **UID boundary:** blank or over-long UIDs (over 64 characters) are rejected; empty tag ID
+  bytes produce `null` and the activity finishes without changing state.
+- **UID is not a secret:** the registered UID is compared as a plain string; UIDs are cloneable.
+  README explicitly says TapFocus is not a security lock.
+- **`FocusAccessibilityService`** is `exported="true"` with `BIND_ACCESSIBILITY_SERVICE`, the
+  standard requirement; only the system holds that permission. It still retrieves no window
+  content and only uses package names.
+- **`tag_uid` display** is masked to "Simulated test tag" only for the placeholder; real UIDs
+  are shown in the UI with spaces.
+- **`allowBackup="false"`** keeps the DataStore out of Android backup.
 - No secrets are stored in the repo; `keystore.properties`, `*.jks`, `.env*` are gitignored.
   Do not print or commit their contents.
 
@@ -194,8 +161,8 @@ Setup returns to Setup, while Apps opened via the tab returns to Focus).
 These are in existing files and were **not** edited in this pass (to avoid unrelated changes):
 
 1. **README theme description** says "editorial cream, ink, and forest-green theme"; the current
-   `Theme.kt` palette uses cobalt blue (`Forest = 0xFF2F5BFF`) and navy
-   (`DeepForest = 0xFF0A1B2A`) with cream/paper neutrals. The token names still say
+   `Theme.kt` palette uses the logo colours: black, warm white `0xFFF7F5EE` and lime
+   `0xFFC6F13A`, with light and dark schemes (D28). The token names still say
    "Forest"/"DeepForest".
 2. **README "Debug build only"**: the limitation list says "There is no release signing config or
    ProGuard shrinking... Debug build only", but `app/build.gradle.kts` now defines a `release`
@@ -214,7 +181,7 @@ These are in existing files and were **not** edited in this pass (to avoid unrel
 
 - Graphify `0.9.131` extracts only code. `AndroidManifest.xml`, `res/xml/*`,
   `res/values/*`, fonts and Markdown docs are not in the graph. Manifest and XML were read
-  directly for this documentation.
+  directly.
 - `app/build.gradle.kts` triggered a tree-sitter syntax warning at line 7 (`import` after the
   `plugins {}` block) and produced no symbols; root `build.gradle.kts` and `settings.gradle.kts`
   produced no symbols. Dependencies/versions are not in the graph — read
@@ -222,9 +189,29 @@ These are in existing files and were **not** edited in this pass (to avoid unrel
 - Community labels are unnamed (`Community N`); `.graphify_analysis.json` is the sidecar that
   maps community ids to members. It is ignored by `.gitignore` (`graphify-out/.graphify_*`), so
   a fresh clone must regenerate it with `graphify extract` / `graphify cluster-only`.
-- The graph is built from the **working tree** (including uncommitted restyle changes) while
-  `GRAPH_REPORT.md` records the commit `8a32fe71`. After any structural code change run
-  `graphify update .`; after deleting files run a forced full extract (see
-  [CODEBASE_MAP.md §4](CODEBASE_MAP.md#4-querying-and-refreshing-the-graph)).
+- The graph is rebuilt from the working tree; `GRAPH_REPORT.md` records the commit at build time.
+  After any structural code change run `graphify update .`; after deleting files run a forced
+  full extract (see [CODEBASE_MAP.md §4](CODEBASE_MAP.md#4-querying-and-refreshing-the-graph)).
 - Graphify was installed for this user under `$HOME/.local/bin` (`uv tool install graphifyy`).
   A new shell may need `export PATH="$HOME/.local/bin:$PATH"` before calling `graphify`.
+
+---
+
+## 7. Build/test record for the audit pass
+
+- Standalone JVM run (`kotlinc` + JUnit 4.13.2 on the pure files `SessionLogic.kt`,
+  `OverlayPolicy.kt`, `AccessibilityRules.kt`, `SessionLogicTest.kt`, `AuditLogicTest.kt`):
+  `OK (25 tests)`.
+- Gradle (JDK 17, Android SDK 35 with build-tools 35.0.0, Gradle 8.10.2, `--no-daemon`):
+  - `./gradlew testDebugUnitTest` — passed: `SessionLogicTest` 7 tests, `AuditLogicTest`
+    18 tests, 0 failures/errors/skipped (25 total).
+  - `./gradlew lintDebug` — 0 errors, 12 warnings (all pre-existing categories: BatteryLife,
+    GradleDependency, DataExtractionRules, ObsoleteSdkInt, UnusedResources).
+  - `./gradlew assembleDebug` — passed; `app-debug.apk` produced.
+  - `./gradlew assembleRelease` — passed (`BUILD SUCCESSFUL`, including `lintVitalRelease`);
+    `app-release.apk` produced. Signing used the local gitignored `keystore.properties`; values
+    were not read or shown.
+- Not run: any physical-device or emulator flow, NFC dispatch, Accessibility overlay, reboot,
+  OEM permission behaviour, instrumentation tests (none exist in the repo).
+- Graphify was refreshed with `graphify update .` after the code changes: 434 nodes, 1264 edges,
+  18 communities.
