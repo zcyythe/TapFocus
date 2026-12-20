@@ -1,7 +1,7 @@
 # TapFocus Architecture
 
 This document describes the **actual implementation** of the TapFocus Android app at commit
-`8a32fe71` (versionName `1.0.2`, versionCode `3`, working tree including the uncommitted UI restyle).
+`74a4fbe` (versionName `1.0.3`, versionCode `4`).
 
 **Provenance.** Every statement below comes from reading the source files linked in each section.
 No app code was changed while writing this document. The app was **not** built or run for this
@@ -29,7 +29,7 @@ with Jetpack Compose. It has **no backend, no accounts and no `INTERNET` permiss
 |---|---|---|
 | `applicationId` / `namespace` | `com.tapfocus.app` | [app/build.gradle.kts](app/build.gradle.kts) |
 | `minSdk` / `targetSdk` / `compileSdk` | 26 / 35 / 35 | [app/build.gradle.kts](app/build.gradle.kts) |
-| `versionCode` / `versionName` | 3 / 1.0.2 | [app/build.gradle.kts](app/build.gradle.kts) |
+| `versionCode` / `versionName` | 4 / 1.0.3 | [app/build.gradle.kts](app/build.gradle.kts) |
 | Android Gradle Plugin / Kotlin | 8.7.3 / 2.0.21 | [build.gradle.kts](build.gradle.kts) |
 | Compose BOM | 2024.10.01 | [app/build.gradle.kts](app/build.gradle.kts) |
 | Libraries | Navigation Compose 2.8.5, DataStore Preferences 1.1.1, material-icons-extended, savedstate-ktx | [app/build.gradle.kts](app/build.gradle.kts) |

@@ -73,7 +73,7 @@ broad source exploration.
 ## 2. Project facts and conventions
 
 - **Platform:** single-module Android app, Kotlin + Jetpack Compose, package `com.tapfocus.app`.
-  `minSdk 26`, `targetSdk 35`, `versionName 1.0.2`, `versionCode 3`.
+  `minSdk 26`, `targetSdk 35`, `versionName 1.0.3`, `versionCode 4`.
 - **Offline by design:** no `INTERNET` permission, no accounts, no backend, no analytics. Do not
   add network calls or SDKs without an explicit request.
 - **Source roots:**

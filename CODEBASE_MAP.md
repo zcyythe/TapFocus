@@ -1,7 +1,7 @@
 # TapFocus Codebase Map
 
 Quick index of every relevant file and symbol, plus the Graphify knowledge-graph artifacts and
-how to query/refresh them. Source snapshot: commit `8a32fe71`, version `1.0.2` (working tree
+how to query/refresh them. Source snapshot: commit `74a4fbe`, version `1.0.3` (working tree
 includes the uncommitted UI restyle).
 
 **Use the graph first.** Before broad searching, run targeted Graphify queries (see §4). Then

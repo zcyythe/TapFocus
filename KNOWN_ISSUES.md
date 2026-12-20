@@ -167,7 +167,7 @@ These are in existing files and were **not** edited in this pass (to avoid unrel
 2. **README "Debug build only"**: the limitation list says "There is no release signing config or
    ProGuard shrinking... Debug build only", but `app/build.gradle.kts` now defines a `release`
    build type with a `release` signing config (fed by `keystore.properties` or `TAPFOCUS_*` env
-   vars) and `versionName = "1.0.2"`. Minify is still disabled.
+   vars) and `versionName = "1.0.3"`. Minify is still disabled.
 3. **README "Build status"** says no physical phone/emulator was available; later sessions used
    an API 28 x86_64 emulator for UI screenshots. Core NFC/Accessibility/reboot flows remain
    unverified (see §1).
