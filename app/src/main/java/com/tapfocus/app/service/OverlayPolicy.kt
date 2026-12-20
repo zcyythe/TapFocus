@@ -31,6 +31,11 @@ fun overlayDirectiveFor(
     if (pkg == ownPackage) return OverlayDirective.Keep
     if (pkg in homePackages) return OverlayDirective.Hide
     if (pkg in session.blockedPackages) return OverlayDirective.Show
+    // Block the system Settings app during a session so the user cannot disable
+    // the Accessibility service (or force-stop the app) mid-session. Heuristic:
+    // shortcut: package-name contains "settings"; OEM settings packages that do
+    // not match this name are not covered.
+    if (pkg.lowercase().contains("settings")) return OverlayDirective.Show
     if (pkg in launchablePackages) return OverlayDirective.Hide
     return OverlayDirective.Keep
 }

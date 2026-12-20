@@ -232,6 +232,18 @@ class AuditLogicTest {
         )
     }
 
+    @Test
+    fun overlayBlocksSettingsAppDuringSession() {
+        assertEquals(
+            OverlayDirective.Show,
+            overlayDirectiveFor("com.android.settings", active, home, launchable, t0),
+        )
+        assertEquals(
+            OverlayDirective.Hide,
+            overlayDirectiveFor("com.android.settings", Session(), home, launchable, t0),
+        )
+    }
+
     // --- Finding 16: accessibility settings parsing ---
 
     @Test
